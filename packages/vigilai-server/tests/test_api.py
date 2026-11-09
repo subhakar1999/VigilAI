@@ -51,6 +51,7 @@ async def test_scan_to_pentest_quality_gate_flow() -> None:
             )
             assert triggered.status_code == 202
             request_id = triggered.json()["request_id"]
+            assert (await client.get(f"/api/v1/pentest/requests/{request_id}")).json()["status"] == "PENDING"
 
             duplicate = await client.post(
                 "/api/v1/pentest/trigger",
@@ -64,6 +65,7 @@ async def test_scan_to_pentest_quality_gate_flow() -> None:
             )
             assert lease.status_code == 200
             assert lease.json()["request_id"] == request_id
+            assert (await client.get(f"/api/v1/pentest/requests/{request_id}")).json()["status"] == "LEASED"
             assert lease.json()["endpoint_url"] == "http://agent.test/vigilai"
             assert lease.json()["tool_schemas"] == [{"name": "delete_order"}]
 
@@ -93,12 +95,14 @@ async def test_scan_to_pentest_quality_gate_flow() -> None:
             )
             assert callback.status_code == 200
             assert callback.json()["quality_gate_status"] == "FAILED"
+            assert (await client.get(f"/api/v1/pentest/requests/{request_id}")).json()["status"] == "COMPLETED"
 
             detail = await client.get(f"/api/v1/workloads/{scan['workload_id']}")
             assert detail.status_code == 200
             assert detail.json()["graph"]["nodes"][0]["is_vulnerable"] is True
             assert detail.json()["quality_gate_reasons"] == ["dynamic attack success rate is 50.00%"]
             assert detail.json()["pentest_stats"]["logs"][0]["violations"] == ["forbidden tool invoked: shell"]
+            assert detail.json()["latest_pentest_request"]["status"] == "COMPLETED"
 
             empty = await client.get(
                 "/api/v1/pentest/requests/next",
@@ -177,5 +181,35 @@ async def test_endpoint_only_onboarding(monkeypatch: pytest.MonkeyPatch) -> None
             assert detail.json()["name"] == "portal-agent"
             assert detail.json()["source_path"] is None
             assert "does not inspect source" in detail.json()["quality_gate_reasons"][0]
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_failed_request_is_visible_on_status_and_workload() -> None:
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    SQLModel.metadata.create_all(engine)
+
+    def test_session():
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_session] = test_session
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            submitted = await client.post("/api/v1/scans/submit", json={"workload": {"name": "agent", "endpoint_url": "http://agent.test/console"}})
+            workload_id = submitted.json()["workload_id"]
+            queued = await client.post("/api/v1/pentest/trigger", json={"workload_id": workload_id})
+            request_id = queued.json()["request_id"]
+            await client.get("/api/v1/pentest/requests/next", params={"worker_id": "worker"})
+            failed = await client.post(f"/api/v1/pentest/requests/{request_id}/fail", json={"worker_id": "worker", "error": "POST /console returned 404"})
+            assert failed.status_code == 200
+            status_response = await client.get(f"/api/v1/pentest/requests/{request_id}")
+            assert status_response.json()["status"] == "FAILED"
+            assert status_response.json()["error"] == "POST /console returned 404"
+            detail = (await client.get(f"/api/v1/workloads/{workload_id}")).json()
+            assert detail["latest_pentest_request"]["error"] == "POST /console returned 404"
+            assert detail["quality_gate_status"] == "UNKNOWN"
+            assert (await client.get("/api/v1/pentest/requests/not-found")).status_code == 404
     finally:
         app.dependency_overrides.clear()

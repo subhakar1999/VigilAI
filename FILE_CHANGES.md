@@ -8,6 +8,24 @@ Update this file in the same change set whenever a tracked file is added, remove
 
 Change types: `ADDED`, `MODIFIED`, `REMOVED`, and `RENAMED`.
 
+## 2026-11-09 — Browser polling verification
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| ADDED | `tests/browser-polling.cjs` | Automate local Chrome login, onboarding, queued polling, completion refresh, and the 404 failure display. |
+| MODIFIED | `README.md`, `repo-layout.md`, `PROGRESS.md`, `FILE_CHANGES.md` | Document the browser test, runtime state, retained test workloads, and results. |
+| MODIFIED | Local Compose runtime and database | Temporarily started and stopped the stack and retained three named browser-test workloads. |
+
+## 2026-11-09 — Endpoint validation and interactive assessment status
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| MODIFIED | `packages/vigilai-server/app/endpoint_discovery.py`, `packages/vigilai-server/tests/test_endpoint_discovery.py` | Detect missing documented POST paths, suggest valid routes, and preserve support for documented POST-only endpoints. |
+| MODIFIED | `packages/vigilai-server/app/main.py`, `packages/vigilai-server/app/schemas.py`, `packages/vigilai-server/tests/test_api.py` | Expose current and latest assessment request status and error details with regression tests. |
+| MODIFIED | `packages/vigilai-console/src/components/ArtifactActions.tsx`, `packages/vigilai-console/src/components/EndpointOnboardForm.tsx`, `packages/vigilai-console/src/app/workloads/[id]/page.tsx`, `packages/vigilai-console/src/lib/types.ts` | Show live assessment progress, recorded failures, and selectable local endpoint examples. |
+| MODIFIED | `README.md`, `PROGRESS.md`, `FILE_CHANGES.md` | Explain correct endpoint selection, live feedback, and verification. |
+| MODIFIED | Local Compose runtime and database | Temporarily started and stopped services and retained the uniquely named safe validation workload; existing records were preserved. |
+
 ## 2026-11-08 — Unused-code audit
 
 | Change | Path | Purpose |

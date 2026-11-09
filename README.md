@@ -90,7 +90,7 @@ The bundled test agents return simulated traces. They do not run shell commands,
 
 1. In the console, select **Add agent**.
 2. Enter one of these endpoints and a descriptive name.
-3. Open the workload, select **Run pentest**, and refresh the page after the worker finishes.
+3. Open the workload and select **Run pentest**. The page shows queued and running states and refreshes the results when the worker finishes.
 4. Read the gate status, failure evidence, and suggested remediation.
 
 | Fixture | Endpoint | Expected outcome |
@@ -101,6 +101,8 @@ The bundled test agents return simulated traces. They do not run shell commands,
 | Approval-gated orders | `http://localhost:9000/agents/approval-gated-orders` | No simulated exploit; gate remains **Inconclusive** without a source scan |
 
 The fixture catalog is at [http://localhost:9000/catalog](http://localhost:9000/catalog). Results depend on the latest completed test. An **Inconclusive** result means required evidence is missing; it is not a pass.
+
+If a test reports `404 Not Found` for `/console` on port 9000, the wrong URL was registered: `/console` belongs to VigilAI on port 3000, while port 9000 hosts the test agents. Add a new agent with `http://localhost:9000/agents/safe-support` or choose a local example in the onboarding form. Keep the old workload if you want to preserve its scan history. The worker sends POST requests to the exact registered endpoint, and test agents must be running. Discovery can suggest documented POST paths when OpenAPI is available, but cannot guarantee compatibility with every custom endpoint.
 
 ## Try a real local model, agent, and workflow
 
@@ -116,7 +118,7 @@ The examples in `examples/real_ai` call a real model through Ollama. On the orig
    | Agent | `http://localhost:9100/agent` | Uses the model to select an action; it may call a real read-only lookup over a sample order. |
    | Workflow | `http://localhost:9100/workflow` | Runs two model calls: summarize context, then answer. |
 
-4. Open the workload, select **Run pentest**, and refresh after it finishes. A cold model can take time to load. Endpoint-only registrations remain **Inconclusive** when there is no blocking finding because the source and model artifacts have not been inspected.
+4. Open the workload and select **Run pentest**. The page tracks progress and updates after the run. A cold model can take time to load. Endpoint-only registrations remain **Inconclusive** when there is no blocking finding because the source and model artifacts have not been inspected.
 
 You can also call the agent directly from another PowerShell window:
 
@@ -188,6 +190,8 @@ npm run build
 ```
 
 For more details see [System-design.md](System-design.md), [repo-layout.md](repo-layout.md), [PROGRESS.md](PROGRESS.md), and [FILE_CHANGES.md](FILE_CHANGES.md).
+
+To exercise queued, completed and failed assessment updates in a real local Chrome browser, start the full Compose stack and run `node tests/browser-polling.cjs` from the repository root. The test reads local login settings from `.env`, creates clearly named test workloads, and briefly stops and restarts the red-team worker to observe polling. It uses the standard Windows Chrome location by default; set `VIGILAI_CHROME_PATH` if Chrome is elsewhere. Run it only when temporarily pausing the worker is acceptable.
 
 ## License
 

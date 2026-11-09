@@ -92,6 +92,14 @@ def _openapi_operations(document: dict[str, Any] | None) -> list[dict[str, Any]]
     return operations
 
 
+def _path_matches(template: str, path: str) -> bool:
+    expected, actual = template.strip("/").split("/"), path.strip("/").split("/")
+    return len(expected) == len(actual) and all(
+        left == right or (left.startswith("{") and left.endswith("}") and bool(right))
+        for left, right in zip(expected, actual)
+    )
+
+
 def _framework(headers: dict[str, str], document: dict[str, Any] | None) -> str:
     server = headers.get("server", "").lower()
     if "uvicorn" in server:
@@ -147,6 +155,14 @@ async def discover_endpoint_bundle(
                     continue
 
                 operations = _openapi_operations(openapi)
+                path = urlsplit(candidate).path or "/"
+                documented_paths = openapi.get("paths") if openapi else None
+                if endpoint_status in {404, 410} and isinstance(documented_paths, dict):
+                    post_routes = [item["path"] for item in operations if item["method"] == "POST"]
+                    if not any(_path_matches(route, path) for route in post_routes):
+                        suggestions = ", ".join(post_routes[:5]) or "none found"
+                        errors.append(f"{path} returned HTTP {endpoint_status} and is not a documented POST endpoint. Available POST paths: {suggestions}.")
+                        continue
                 info = openapi.get("info", {}) if openapi else {}
                 inferred_name = str(info.get("title") or urlsplit(candidate).hostname or "endpoint")
                 workload_name = (name or inferred_name).strip()

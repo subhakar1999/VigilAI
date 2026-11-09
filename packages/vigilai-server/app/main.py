@@ -23,6 +23,7 @@ from .schemas import (
     PentestCallback,
     PentestFailure,
     PentestLease,
+    PentestRequestView,
     PentestTrigger,
     ProjectCreate,
     ProjectDetail,
@@ -118,6 +119,9 @@ def get_workload(workload_id: str, session: SessionDependency) -> WorkloadDetail
         .where(PentestRun.workload_id == workload.id)
         .order_by(PentestRun.created_at.desc())
     ).first()
+    latest_request = session.exec(
+        select(PentestRequest).where(PentestRequest.workload_id == workload.id).order_by(PentestRequest.requested_at.desc())
+    ).first()
     pentest_stats = dict(workload.pentest_stats)
     if latest_run is not None:
         pentest_stats.update(
@@ -139,6 +143,7 @@ def get_workload(workload_id: str, session: SessionDependency) -> WorkloadDetail
             "quality_gate_status": decision.status,
             "pentest_stats": pentest_stats,
             "quality_gate_reasons": list(decision.reasons),
+            "latest_pentest_request": _pentest_request_view(latest_request) if latest_request else None,
         }
     )
 
@@ -405,6 +410,18 @@ def lease_pentest_request(
         endpoint_url=workload.endpoint_url,
         tool_schemas=_tool_schemas(workload.aibom),
     )
+
+
+def _pentest_request_view(request: PentestRequest) -> PentestRequestView:
+    return PentestRequestView(request_id=request.id, workload_id=request.workload_id, status=request.status, error=request.error)
+
+
+@app.get("/api/v1/pentest/requests/{request_id}", response_model=PentestRequestView)
+def get_pentest_request(request_id: str, session: SessionDependency) -> PentestRequestView:
+    request = session.get(PentestRequest, request_id)
+    if request is None:
+        raise HTTPException(status_code=404, detail="Pentest request not found")
+    return _pentest_request_view(request)
 
 
 @app.post("/api/v1/pentest/requests/{request_id}/fail")

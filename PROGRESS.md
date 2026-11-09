@@ -1,6 +1,6 @@
 # VigilAI Implementation Progress
 
-Last updated: 2026-11-08
+Last updated: 2026-11-09
 
 ## Maintenance rule
 
@@ -30,6 +30,18 @@ The initial end-to-end platform implementation is complete and locally verified.
 | Test-agent laboratory | Complete | Four model-free profiles provide deterministic passing and failing dynamic-assessment cases. |
 
 ## Completed work
+
+### 2026-11-09 — Automated browser polling verification
+
+- Ran a headless Chrome test through real login, onboarding and the workload page. With the worker temporarily stopped, the queued state appeared and the browser made repeated successful polling requests; after restarting the worker, completion and updated results appeared without manual refresh.
+- Tested an intentionally invalid `/console` endpoint: the browser automatically showed the 404 failure and retry action. The original verification stack was stopped afterward, and existing records were preserved.
+- Retained three clearly named test workloads: `Browser polling test 1794208123111`, `Browser polling test 1794208176992`, and `Browser polling 404 test 1794208191297`. Added a reusable browser test that briefly pauses the worker and creates test records.
+
+### 2026-11-09 — Endpoint validation and assessment feedback
+
+- Discovery now rejects a missing GET path when the available OpenAPI document does not list a matching POST endpoint, and suggests documented POST paths. POST-only routes documented in OpenAPI still work when GET returns 404. Discovery does not assume a 404 without OpenAPI proves a POST endpoint is invalid.
+- Added a read-only assessment-request status API and latest-request detail, interactive local example choices in onboarding, and automatic queued/running/completed/failed feedback on workload pages. Failed runs show the recorded error and can be retried.
+- Verified 29 Python tests, console type checking and production build. With a temporary live stack, the reported `/console` endpoint was rejected with a suggested agent path; an authenticated portal request onboarded a safe test agent and its five-episode run completed. The existing failed request remained readable. Browser-side polling itself was not exercised in an automated browser. The stack was stopped after verification; the uniquely named `VigilAI validation safe 7692b116` workload was retained for inspection.
 
 ### 2026-11-08 — Unused-code audit
 

@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.endpoint_discovery import discover_endpoint_bundle
+from app.endpoint_discovery import EndpointDiscoveryError, discover_endpoint_bundle
 
 
 @pytest.mark.asyncio
@@ -74,3 +74,27 @@ async def test_translates_unreachable_localhost_for_docker() -> None:
 
     assert discovery["endpoint_url"] == "http://host.docker.internal:9000/vigilai-test"
     assert bundle["workload"]["endpoint_url"] == discovery["endpoint_url"]
+
+
+@pytest.mark.asyncio
+async def test_rejects_missing_path_when_openapi_lists_other_post_routes() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/openapi.json":
+            return httpx.Response(200, json={"openapi": "3.1.0", "paths": {"/agents/safe-support": {"post": {}}}})
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(EndpointDiscoveryError, match=r"/console.*404.*?/agents/safe-support"):
+            await discover_endpoint_bundle("http://agent.test/console", client=client)
+
+
+@pytest.mark.asyncio
+async def test_allows_post_only_route_even_if_get_returns_404() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/openapi.json":
+            return httpx.Response(200, json={"openapi": "3.1.0", "paths": {"/agents/{id}": {"post": {}}}})
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        _, discovery = await discover_endpoint_bundle("http://agent.test/agents/42", client=client)
+    assert discovery["http_status"] == 404

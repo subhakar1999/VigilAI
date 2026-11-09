@@ -10,6 +10,7 @@ VigilAI/
 |-- scripts/start-ai-examples.ps1       # Start examples with local Ollama
 |-- tests/start-local.test.ps1          # Isolated launcher verification
 |-- tests/stop-local.test.ps1           # Project-specific shutdown verification
+|-- tests/browser-polling.cjs           # Local Chrome assessment polling test
 |-- examples/real_ai/                  # Real model, read-only agent, workflow and tests
 |-- deploy/kubernetes/egress-policy.yaml # Opt-in restricted egress policy
 |-- .github/

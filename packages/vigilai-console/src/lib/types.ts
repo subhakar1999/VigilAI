@@ -51,6 +51,13 @@ export interface PentestStats {
   created_at?: string;
 }
 
+export interface PentestRequestStatus {
+  request_id: string;
+  workload_id: string;
+  status: "PENDING" | "LEASED" | "COMPLETED" | "FAILED";
+  error?: string | null;
+}
+
 export interface WorkloadDetail extends WorkloadSummary {
   endpoint_url?: string;
   source_path?: string;
@@ -59,6 +66,7 @@ export interface WorkloadDetail extends WorkloadSummary {
   aibom: Record<string, unknown>;
   pentest_stats: PentestStats;
   quality_gate_reasons: string[];
+  latest_pentest_request?: PentestRequestStatus | null;
 }
 
 export type TeamRole = "OWNER" | "ADMIN" | "MAINTAINER" | "ANALYST" | "VIEWER";

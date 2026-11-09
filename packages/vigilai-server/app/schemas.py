@@ -117,6 +117,13 @@ class WorkloadSummary(BaseModel):
     mcp_count: int
 
 
+class PentestRequestView(BaseModel):
+    request_id: str
+    workload_id: str
+    status: str
+    error: str | None = None
+
+
 class WorkloadDetail(WorkloadSummary):
     endpoint_url: str | None
     source_path: str | None
@@ -125,6 +132,7 @@ class WorkloadDetail(WorkloadSummary):
     aibom: dict[str, Any]
     pentest_stats: dict[str, Any]
     quality_gate_reasons: list[str] = Field(default_factory=list)
+    latest_pentest_request: PentestRequestView | None = None
 
 
 class ScanResponse(BaseModel):
