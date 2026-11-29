@@ -39,7 +39,7 @@ async def test_daemon_leases_and_executes_queued_request(monkeypatch) -> None:
             "endpoint_url": "https://agent.test/vigilai",
         }
 
-    async def fake_assess(server, workload_id, endpoint, request_id=None, worker_id=None, tool_schemas=None):
+    async def fake_assess(server, workload_id, endpoint, request_id=None, worker_id=None, tool_schemas=None, lease_token=None):
         calls.append((server, workload_id, endpoint, request_id, worker_id, tool_schemas))
         return {"quality_gate_status": "PASSED"}
 

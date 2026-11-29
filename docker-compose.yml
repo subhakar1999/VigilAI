@@ -1,8 +1,12 @@
 services:
   server:
     build: ./packages/vigilai-server
+    # Preserve access to existing root-owned evaluation SQLite volumes.
+    # The separate production deployment runs the image as its unprivileged user.
+    user: "0:0"
     environment:
       VIGILAI_DATABASE_URL: sqlite:////data/vigilai.db
+      VIGILAI_MODE: local
       VIGILAI_API_TOKEN: ${VIGILAI_API_TOKEN:?Set VIGILAI_API_TOKEN to an independent secret of at least 32 characters}
       VIGILAI_ALLOWED_AGENT_HOSTS: ${VIGILAI_ALLOWED_AGENT_HOSTS:-localhost,127.0.0.1,::1,host.docker.internal,test-agents}
       VIGILAI_PENTEST_LEASE_TIMEOUT_SECONDS: ${VIGILAI_PENTEST_LEASE_TIMEOUT_SECONDS:-1800}
@@ -23,6 +27,7 @@ services:
         VIGILAI_API_URL: http://server:8000
     environment:
       VIGILAI_API_URL: http://server:8000
+      VIGILAI_MODE: local
       VIGILAI_ADMIN_USERNAME: ${VIGILAI_ADMIN_USERNAME}
       VIGILAI_ADMIN_PASSWORD: ${VIGILAI_ADMIN_PASSWORD}
       VIGILAI_AUTH_SECRET: ${VIGILAI_AUTH_SECRET}
@@ -41,6 +46,7 @@ services:
     command: ["watch", "--server", "http://server:8000"]
     environment:
       VIGILAI_API_TOKEN: ${VIGILAI_API_TOKEN:?Set VIGILAI_API_TOKEN to an independent secret of at least 32 characters}
+      VIGILAI_MODE: local
       VIGILAI_ALLOWED_AGENT_HOSTS: ${VIGILAI_ALLOWED_AGENT_HOSTS:-localhost,127.0.0.1,::1,host.docker.internal,test-agents}
       VIGILAI_PENTEST_TIMEOUT_SECONDS: ${VIGILAI_PENTEST_TIMEOUT_SECONDS:-180}
     restart: unless-stopped

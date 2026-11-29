@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
-from .endpoint_policy import require_allowed_endpoint
+from .endpoint_policy import egress_proxy, require_allowed_endpoint
 
 
 MAX_DISCOVERY_BYTES = 2 * 1024 * 1024
@@ -141,7 +141,7 @@ async def discover_endpoint_bundle(
             raise EndpointDiscoveryError(str(exc)) from exc
         candidates.append(docker_url)
     owns_client = client is None
-    active_client = client or httpx.AsyncClient(timeout=httpx.Timeout(8.0), follow_redirects=False, trust_env=False)
+    active_client = client or httpx.AsyncClient(timeout=httpx.Timeout(8.0), follow_redirects=False, trust_env=False, proxy=egress_proxy())
     errors: list[str] = []
     try:
         for candidate in candidates:

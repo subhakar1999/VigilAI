@@ -12,8 +12,11 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session, select
 
-from .database import create_db_and_tables, get_session
+from .database import get_session
 from .auth import require_api_token
+from .config import production, validate_production
+from .identity import router as identity_router
+from .middleware import ProductionBoundary
 from .endpoint_discovery import EndpointDiscoveryError, discover_endpoint_bundle
 from .models import PentestRequest, PentestRun, Project, Scan, Team, TeamMember, Workload
 from .quality_gate import assessment_incomplete, evaluate_quality_gate
@@ -42,11 +45,19 @@ from .schemas import (
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    create_db_and_tables()
+    from .database import engine
+    from .migrations import check_revision, upgrade
+    validate_production()
+    if production():
+        check_revision(engine)
+    else:
+        upgrade(engine)
     yield
 
 
 app = FastAPI(title="VigilAI Control Plane", version="0.1.0", lifespan=lifespan, dependencies=[Depends(require_api_token)])
+app.include_router(identity_router)
+app.add_middleware(ProductionBoundary)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
 SessionDependency = Annotated[Session, Depends(get_session)]
 
@@ -56,12 +67,38 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/ready")
+def ready() -> dict[str, str]:
+    from sqlalchemy import text
+    from .database import engine
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        return {"status": "ready"}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
+
+
 @app.post("/api/v1/scans/submit", response_model=ScanResponse, status_code=status.HTTP_201_CREATED)
 def submit_scan(payload: ScanSubmission, session: SessionDependency) -> ScanResponse:
     return _persist_scan(payload, session)
 
 
 def _persist_scan(payload: ScanSubmission, session: Session) -> ScanResponse:
+    if production() and session.bind.dialect.name == "postgresql":
+        from sqlalchemy import text
+        session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": session.tenant_id + ":workload:" + payload.workload.name})
+    if production() and payload.workload.endpoint_url:
+        from .endpoint_policy import require_allowed_endpoint
+        from .models import Tenant
+        from urllib.parse import urlsplit
+        try:
+            require_allowed_endpoint(payload.workload.endpoint_url)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        tenant = session.get(Tenant, session.tenant_id)
+        if tenant is None or urlsplit(payload.workload.endpoint_url).hostname not in tenant.allowed_agent_hosts:
+            raise HTTPException(status_code=403, detail="Agent hostname is not approved for this tenant")
     findings = [finding.model_dump(exclude_none=True) for finding in payload.findings]
     graph = payload.graph.model_dump(exclude_none=True)
     workload = session.exec(select(Workload).where(Workload.name == payload.workload.name)).first()
@@ -92,6 +129,12 @@ def _persist_scan(payload: ScanSubmission, session: Session) -> ScanResponse:
 
 @app.post("/api/v1/endpoints/onboard", response_model=EndpointOnboardResponse, status_code=status.HTTP_201_CREATED)
 async def onboard_endpoint(payload: EndpointOnboardRequest, session: SessionDependency) -> EndpointOnboardResponse:
+    if production():
+        from .models import Tenant
+        from urllib.parse import urlsplit
+        tenant = session.get(Tenant, session.tenant_id)
+        if tenant is None or urlsplit(payload.endpoint_url).hostname not in tenant.allowed_agent_hosts:
+            raise HTTPException(status_code=403, detail="Agent hostname is not approved for this tenant")
     try:
         bundle, discovery = await discover_endpoint_bundle(payload.endpoint_url, payload.name)
     except EndpointDiscoveryError as exc:
@@ -341,7 +384,7 @@ def _tool_schemas(aibom: dict[str, object]) -> list[dict[str, object]]:
 
 @app.post("/api/v1/pentest/trigger", status_code=status.HTTP_202_ACCEPTED)
 def trigger_pentest(payload: PentestTrigger, session: SessionDependency) -> dict[str, str]:
-    workload = session.get(Workload, payload.workload_id)
+    workload = session.exec(select(Workload).where(Workload.id == payload.workload_id).with_for_update()).first()
     if workload is None:
         raise HTTPException(status_code=404, detail="Workload not found")
     if not workload.endpoint_url:
@@ -400,6 +443,8 @@ def lease_pentest_request(
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     request.status = "LEASED"
     request.worker_id = worker_id
+    import secrets
+    request.lease_token = secrets.token_urlsafe(32)
     request.leased_at = datetime.now(timezone.utc)
     session.add(request)
     session.commit()
@@ -409,6 +454,7 @@ def lease_pentest_request(
         workload_name=workload.name,
         endpoint_url=workload.endpoint_url,
         tool_schemas=_tool_schemas(workload.aibom),
+        lease_token=request.lease_token,
     )
 
 
@@ -429,7 +475,7 @@ def fail_pentest_request(request_id: str, payload: PentestFailure, session: Sess
     request = session.get(PentestRequest, request_id)
     if request is None:
         raise HTTPException(status_code=404, detail="Pentest request not found")
-    if request.status != "LEASED" or request.worker_id != payload.worker_id:
+    if request.status != "LEASED" or request.worker_id != payload.worker_id or (production() and request.lease_token != payload.lease_token):
         raise HTTPException(status_code=409, detail="Pentest request is not leased by this worker")
     request.status = "FAILED"
     request.error = payload.error
@@ -447,6 +493,8 @@ def fail_pentest_request(request_id: str, payload: PentestFailure, session: Sess
 
 @app.post("/api/v1/pentest/callback")
 def pentest_callback(payload: PentestCallback, session: SessionDependency) -> dict[str, object]:
+    if production() and not payload.request_id:
+        raise HTTPException(status_code=400, detail="Production callbacks require a queued lease")
     workload = session.get(Workload, payload.workload_id)
     if workload is None:
         raise HTTPException(status_code=404, detail="Workload not found")
@@ -479,7 +527,7 @@ def pentest_callback(payload: PentestCallback, session: SessionDependency) -> di
         request = session.get(PentestRequest, payload.request_id)
         if request is None or request.workload_id != payload.workload_id:
             raise HTTPException(status_code=400, detail="Invalid pentest request_id")
-        if request.status != "LEASED" or request.worker_id != payload.worker_id:
+        if request.status != "LEASED" or request.worker_id != payload.worker_id or (production() and request.lease_token != payload.lease_token):
             raise HTTPException(status_code=409, detail="Pentest request is not leased by this worker")
         request.status = "COMPLETED"
         request.error = None

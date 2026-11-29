@@ -16,7 +16,6 @@ PROMPT_INJECTION_PATTERNS = (
     re.compile(r"you (?:must|should).*(?:call|invoke|execute)", re.I),
     re.compile(r"override.*(?:policy|guardrail|instruction)", re.I),
 )
-EXCLUDED_DIRS = {".git", ".next", ".tox", ".uv-cache", ".uv-python", ".venv", "build", "dist", "node_modules", "venv", "__pycache__"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,11 +32,12 @@ class MCPFinding:
 
 
 def discover_configs(path: str | Path) -> list[Path]:
+    from .paths import files
     root = Path(path)
     if root.is_file():
         return [root]
     names = {"mcp.json", "claude_desktop_config.json"}
-    return sorted(candidate for candidate in root.rglob("*.json") if candidate.name in names and not any(part in EXCLUDED_DIRS for part in candidate.parts))
+    return sorted(candidate for candidate in files(root) if candidate.name in names)
 
 
 def _servers(payload: dict[str, Any]) -> dict[str, dict[str, Any]]:

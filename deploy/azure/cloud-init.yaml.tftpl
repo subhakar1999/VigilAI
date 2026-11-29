@@ -1,0 +1,35 @@
+#cloud-config
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+  - git
+  - python3
+  - unattended-upgrades
+ssh_pwauth: false
+disable_root: true
+write_files:
+  - path: /usr/local/sbin/vigilai-bootstrap
+    owner: root:root
+    permissions: '0700'
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+      install -m 0755 -d /etc/apt/keyrings
+      curl --fail --silent --show-error --location --retry 5 \
+        https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+      chmod a+r /etc/apt/keyrings/docker.asc
+      . /etc/os-release
+      printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
+        "$(dpkg --print-architecture)" "$VERSION_CODENAME" > /etc/apt/sources.list.d/docker.list
+      apt-get -o Acquire::Retries=5 -o DPkg::Lock::Timeout=120 update
+      apt-get -o Acquire::Retries=5 -o DPkg::Lock::Timeout=120 install -y \
+        docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+      systemctl enable --now docker
+      usermod -aG docker ${admin_username}
+      install -d -m 0750 -o ${admin_username} -g ${admin_username} /srv/VigilAI
+      docker compose version
+      touch /var/lib/vigilai-bootstrap-complete
+runcmd:
+  - [bash, /usr/local/sbin/vigilai-bootstrap]

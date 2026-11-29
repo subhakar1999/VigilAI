@@ -17,7 +17,6 @@ ALLOWED_GLOBALS = frozenset(
     }
 )
 MODEL_SUFFIXES = frozenset({".pt", ".bin", ".pkl", ".pickle", ".joblib"})
-EXCLUDED_DIRS = frozenset({".git", ".next", ".tox", ".uv-cache", ".uv-python", ".venv", "build", "dist", "node_modules", "venv", "__pycache__"})
 MAX_PICKLE_BYTES = 256 * 1024 * 1024
 _UNKNOWN = object()
 
@@ -46,8 +45,9 @@ class SymbolicPVMScanner:
         target = Path(path)
         if target.is_dir():
             findings: list[ModelFinding] = []
-            for candidate in sorted(target.rglob("*")):
-                if not any(part in EXCLUDED_DIRS for part in candidate.parts) and candidate.is_file() and candidate.suffix.lower() in MODEL_SUFFIXES:
+            from .paths import files
+            for candidate in files(target):
+                if candidate.suffix.lower() in MODEL_SUFFIXES:
                     findings.extend(self.scan_file(candidate))
             return findings
         return self.scan_file(target)
@@ -63,10 +63,12 @@ class SymbolicPVMScanner:
         if is_archive:
             try:
                 with zipfile.ZipFile(target) as archive:
+                    total_bytes = 0
                     for entry in archive.infolist():
                         if not entry.filename.endswith((".pkl", ".pickle")):
                             continue
-                        if entry.file_size > MAX_PICKLE_BYTES:
+                        total_bytes += entry.file_size
+                        if total_bytes > MAX_PICKLE_BYTES:
                             return [self._blocked(target, f"Pickle metadata stream exceeds the {MAX_PICKLE_BYTES}-byte inspection limit: {entry.filename}")]
                         streams.append((f"{target}!{entry.filename}", archive.read(entry)))
             except (OSError, zipfile.BadZipFile, RuntimeError) as exc:

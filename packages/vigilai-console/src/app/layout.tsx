@@ -3,6 +3,9 @@ import type { Metadata } from "next";
 import { ConsoleShell } from "@/components/ConsoleShell";
 import "./globals.css";
 
+// Operating mode is a runtime deployment setting, never baked into static HTML.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "VigilAI — AI Security Control Plane",
   description: "Security quality gates for AI models, agents, and workflows.",
@@ -22,7 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body className="noise">
-        <ConsoleShell>{children}</ConsoleShell>
+        <ConsoleShell production={process.env.VIGILAI_MODE === "production"}>{children}</ConsoleShell>
       </body>
     </html>
   );

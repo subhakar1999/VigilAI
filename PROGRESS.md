@@ -1,6 +1,6 @@
 # VigilAI Implementation Progress
 
-Last updated: 2026-11-09
+Last updated: 2026-11-30
 
 ## Maintenance rule
 
@@ -8,7 +8,7 @@ Update this document whenever implementation work changes feature status, verifi
 
 ## Overall status
 
-The initial end-to-end platform implementation is complete and locally verified. The scanner, control plane, visual console, and dynamic red-team worker share compatible data contracts and can be run together through Docker Compose.
+Local evaluation remains available through its original launchers. A separate Linux production deployment now implements individual identities, tenant isolation, roles, PostgreSQL row policies, controlled egress and operating commands. It is verified in isolated containers; target-host TLS, load/recovery, off-host backups and monitoring still require the supplied release checks.
 
 | Area | Status | Current result |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ The initial end-to-end platform implementation is complete and locally verified.
 | Dependency audit | Passing | npm reported zero vulnerabilities. |
 | Container configuration | Passing | `docker compose config --quiet` completed successfully. |
 | Product namespace | Complete | Source paths, imports, commands, configuration, tests, and documentation use VigilAI consistently. |
-| Local runtime | Stopped | The Compose services and local AI example service were stopped on 2026-11-08. |
+| Local runtime | Stopped after verification | Both isolated production/evaluation checks ran on 2026-11-11. Existing evaluation data is preserved; test volumes are retained. |
 | Endpoint onboarding | Complete | Portal and CLI accept a URL directly and derive reachability, OpenAPI operations, topology, and AIBOM metadata. |
 | Failure evidence | Complete | Failed workload pages explain gate reasons and display persisted static and red-team evidence. |
 | Project/team governance | Complete | Projects aggregate workload gates and risks; teams manage members, roles, ownership, and repository metadata. |
@@ -30,6 +30,71 @@ The initial end-to-end platform implementation is complete and locally verified.
 | Test-agent laboratory | Complete | Four model-free profiles provide deterministic passing and failing dynamic-assessment cases. |
 
 ## Completed work
+
+### 2026-11-30 — Prepare repository publication
+
+- Reviewed the pending local commit and working tree for publication to GitHub. The published defaults use the local evaluation hostnames. Configure any additional authorized hostname in the private `.env` on the machine that needs it.
+- Verification passed for 53 Python tests, 10 console unit tests, and the console TypeScript check.
+
+### 2026-11-21 — Python container dependency-install reliability
+
+- Investigated the reported worker `ResolutionImpossible` failure. Public PyPI metadata confirms Pydantic 2.14.3 requires exactly pydantic-core 2.50.4, with a CPython 3.12 Linux x86-64 wheel available; the pins are not contradictory. A clean build of the original worker Dockerfile succeeded (about 234 seconds for installation), followed by successful `pip check` and CLI startup. The reported resolver failure was not reproduced; slow downloads were observed but the user's exact failure cause is not established by the excerpt.
+- Updated server and worker Dockerfiles to pin pip 26.3, use a 120-second socket timeout/five retries, require binary dependency distributions and run `pip check` after installation. Kept the existing application constraints and non-root runtime identity. Added README instructions for a clean, verbose rebuild and diagnosis of earlier download/index/certificate errors.
+- Verification: updated worker and backend images both built successfully with the existing constraints and passed their build-time `pip check`. Both images imported their runtime modules with networking disabled and read-only filesystems as UID 10001; installed versions were Pydantic 2.14.3/core 2.50.4. Worker CLI help and all four focused worker tests passed; patch formatting and the documented Compose rebuild option were checked. Isolated verification images were retained. No application services were restarted and no data volumes were removed.
+
+### 2026-11-16 — Azure trial deployment infrastructure
+
+- Added AzureRM Terraform for a dedicated Central India Ubuntu VM, static public IPv4/DNS, VNet/subnet/NIC and explicit inbound rules. SSH requires administrator IPv4 /32 entries and an existing public RSA key; only Caddy HTTP/HTTPS is public. Secure Boot/vTPM and an encrypted managed OS disk are configured; Docker/Compose bootstrap contains no application credentials.
+- Added an Azure guide covering account/provider/quota checks, trial-credit costs, key handling, reviewed Terraform plans, host preparation, first tenant/worker creation, HTTPS smoke checks, backup/recovery, start/stop/deallocation and reviewed destruction. Preserved the existing local evaluation and Linux production workflows. Documented single-host persistence and the data-loss implications of VM replacement/deletion.
+- Added schema/mocked security tests and YAML/Bash syntax checks to CI, pinned the initialized provider in a shared lockfile, and ignored local Terraform providers, state, plans and private variable inputs while retaining examples and tests.
+- Verification: Terraform formatting/schema validation passed with Terraform 1.16.4 and AzureRM 4.81.0; all six mocked security plans passed. Rendered cloud-init YAML and bootstrap Bash syntax passed in a network-disabled disposable Linux container. All nine production-command regression tests passed using a project-local temporary directory; default Windows temp/cache permissions prevented the initial test setup. Deployment links, CI YAML and ignore rules were checked; provider checksums cover Windows/Linux. No Azure credentials were used and no real Azure plan, VM allocation, package installation, DNS/certificate issuance or application deployment was performed. Target-host checks remain required.
+
+### 2026-11-11 — Contributor README and local-file exclusions
+
+- Rewrote `README.md` as a newcomer guide: product purpose, mode comparison, Windows quick start, a first model-free assessment, app compatibility, optional real-model examples, architecture/file map, Python setup, frontend hot reload, tests, troubleshooting, production entry points and contribution steps.
+- Consolidated `.gitignore` to cover production secrets/backups, private environment variants, dependencies, virtual environments, caches, builds, databases/sidecars, logs, browser/verification reports and machine-specific state. Kept environment templates, package/runtime constraints, source, launchers and project docs eligible for Git.
+- Verification: representative nested/root ignore checks passed; no tracked file matches the rules; all nine PowerShell README examples parsed and the scanner/production CLI command names were confirmed. Relative documentation links and patch formatting were checked. No application services were started, and no files were deleted or untracked.
+
+### 2026-11-11 — Windows production startup command
+
+- Added `Start-Production.cmd` and a PowerShell launcher for an already configured Linux host. It uses the operator's SSH authentication, preserves host verification, validates connection/path arguments and passes the remote repository path as a literal shell argument.
+- Added a Linux `start` operation: validate existing credentials/Compose, start the database, check schema/runtime configuration and Caddy configuration, then start/wait for services and reload the gateway. It does not silently build, migrate, initialize or modify local evaluation settings. It also honors the configured rotated worker-token path.
+- Documented invocation, one-time setup requirements, optional key/port, Linux equivalent and failure behavior. Added the PowerShell check to Windows CI.
+- Verification: mocked SSH launcher checks passed; all 9 production-command Python tests passed, including startup ordering and refusal to run without a worker key. Help/exit behavior is checked separately. No actual remote server was contacted and no app services were started.
+
+### 2026-11-11 — Separate Linux production deployment
+
+- Preserved evaluation launchers, shared login and SQLite data path. Added separate production configuration, secrets and PostgreSQL volumes, Caddy HTTPS, internal application networks and a filtering egress proxy. Production application containers are unprivileged/read-only with resource and logging limits.
+- Implemented individual accounts, PBKDF2 passwords, persistent login throttles, revocable expiring sessions/keys, account roles, password recovery commands, tenant-scoped worker credentials and lease fencing. Production rejects evaluation shared authentication. The console forwards individual credentials and provides account/key/password management with bounded requests and safe login return paths.
+- Added tenant-scoped ORM access plus forced PostgreSQL row policies, a separate non-superuser application role, explicit migration/revision checks and transactional mutation audits. Legacy records stay in the reserved local tenant.
+- Added `PRODUCTION.md` and `scripts/production.py` covering initialization, build/migrate/check, tenant/user administration, key rotation, additional workers, backups, restore, updates, smoke checks and shutdown. Added constrained Linux dependency installs and isolated production CI checks. Scanner traversal now prunes environments/production state and bounds aggregate archive metadata.
+- Verification: 51 Python tests (including retention), 10 console tests, TypeScript, Next.js production build and Windows launcher tests passed; npm runtime audit reported zero vulnerabilities. The actual Caddy configuration validated. Isolated PostgreSQL verified restricted-role raw row isolation and API permissions; direct egress and metadata proxy access were denied. A custom-format backup restored into a separate test database with accounts intact.
+- Automated HTTPS browser checks passed for stalled-login timeout/retry, individual sessions, secure cookies, two-tenant isolation, role checks, account/key UI and logout. Local landing/onboarding browser checks passed. Verification uses separate test-only credentials/certificates and databases; no remote production host was deployed.
+- The final local end-to-end browser run also passed sign-in, endpoint registration, repeated queue polling, automatic completion refresh and 404 failure/retry display using the new images in `vigilai-local-verification`; only that test database received the new fixture workloads.
+- Final gateway verification uses the production security headers with an internal test CA; the health probe targets its explicit IPv4 admin listener. Both verification projects were stopped without deleting their volumes. Retention commands are unit-tested; target-host scheduling and off-host audit retention remain operator responsibilities.
+- Release requirements remain: actual DNS/public ACME, Linux-host load/recovery, off-host backup delivery and monitoring alerts. Optional MFA/SSO/email, billing, provider webhooks/OAuth, signed AIBOM and independent agent telemetry are not claimed as implemented. Test services are stopped after final verification; test volumes are retained and existing evaluation data is preserved.
+
+### 2026-11-11 — Local development ignore rules
+
+- Organized `.gitignore` and covered environment-specific settings, Python/Node environments and caches, build output, SQLite sidecars, logs, coverage, browser reports, temporary verification output, local deployment/editor/coding-tool settings and OS metadata.
+- Kept environment examples, reusable VS Code launch/task/extension configuration, source code, dependency lockfiles, launchers and project documentation eligible for version control. Existing tracked files and local data were not removed or untracked.
+- Verification: checked representative root and nested paths with Git ignore matching and checked tracked files against the resulting rules. No app services or implementation tests were needed for this configuration-only change.
+
+### 2026-11-10 — Product explanation and guided app onboarding
+
+- Refocused the public landing page on end-user benefits: six feature cards, three understandable app use cases, a result-status explanation and plain-language FAQs. Added contrasting light/dark sections and responsive layouts; removed styles for replaced feature/step sections.
+- Added an interactive four-step guide covering preparation, registration through Add agent/Discover endpoint, checking, and remediation/retesting. Users can choose an existing app, a bundled model-free example or an Ollama-backed local agent. The guide distinguishes creating an app in existing tools from registering it with VigilAI; it does not submit data or run assessments.
+- Moved developer startup commands into an expandable setup section and technical trace/contract information into disclosures. Dashboard links use the existing login flow; no signup, hosting or tenant-isolation capability is implied.
+- Verification: TypeScript checking, all 8 console tests and the production build passed. Headless Chrome verified all onboarding paths, next/previous/direct step selection, no mutation requests during the tour, all four steps at 768/390/320px, features, use cases, evidence/fixes, clipboard fallback, navigation, FAQ and login redirect. Refreshed ignored screenshots; temporary console/browser processes were stopped. Backend behavior and stored workload data were unchanged.
+
+### 2026-11-10 — Repository review and landing page refresh
+
+- Rebuilt the public landing page with scoped responsive styling, a three-scenario illustrative evidence/remediation preview, mobile navigation, an accessible FAQ and copyable Windows setup commands. Removed five replaced landing components and obsolete styles. The page describes actual coverage and the current local-evaluation status.
+- Fixed generated CI/pre-commit templates to match supported scanner commands and source installation; removed fake webhook delivery controls and unsupported signed-AIBOM/dynamic-CLI claims. Branch values are quoted as YAML data and clipboard failures have a visible fallback. The console no longer presents an unmeasured online status.
+- Expanded CI coverage to all Python suites, console tests and Windows launcher tests. Added real API authentication-boundary tests and integration-template regression tests. Removed ignore entries for tracked project documents.
+- Added `REPOSITORY_REVIEW.md` with evidence, fixes and remaining work: tenant isolation, per-user authorization, deployment egress, hosted operations, timeouts and coverage limits. These are not implemented by the landing redesign.
+- Verification: 31 Python tests, 8 console tests, TypeScript check, production build and both isolated PowerShell launcher tests passed. Headless Chrome verified preview, fixes, clipboard success/failure, navigation, FAQ, integration disclosure and login redirect at desktop/mobile sizes; screenshots are in ignored `.artifacts/`.
+- Runtime: only a temporary console and isolated Chrome were started for the browser test, then stopped. Docker's engine was unavailable; the full stack and worker polling were not rerun. No workload records were changed.
 
 ### 2026-11-09 — Automated browser polling verification
 

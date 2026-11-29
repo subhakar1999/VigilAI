@@ -332,13 +332,11 @@ class AgentASTVisitor(ast.NodeVisitor):
 
 
 def analyze_path(path: str | Path) -> AnalysisResult:
+    from .paths import files
     root = Path(path)
-    candidates = [root] if root.is_file() else sorted(root.rglob("*.py"))
+    candidates = [candidate for candidate in files(root) if candidate.suffix == ".py"]
     combined = AnalysisResult()
-    excluded = {".git", ".next", ".tox", ".uv-cache", ".uv-python", ".venv", "build", "dist", "node_modules", "venv", "__pycache__"}
     for candidate in candidates:
-        if any(part in excluded for part in candidate.parts):
-            continue
         try:
             source = candidate.read_text(encoding="utf-8")
         except (OSError, UnicodeError):

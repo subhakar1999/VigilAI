@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (ignored). Replace all placeholders.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "centralindia"
+name            = "vigilai-trial"
+dns_label       = "vigilai-yourname-unique123"
+admin_cidrs     = ["203.0.113.10/32"] # Replace with your current public IPv4 /32.
+vm_size         = "Standard_D2s_v5"   # Uses trial credit; NOT a free-tier VM.
+# Pass ssh_public_key using TF_VAR_ssh_public_key, as documented in README.md.

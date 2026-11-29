@@ -46,24 +46,6 @@ button { font: inherit; }
 .react-flow__controls-button { background: #151c19 !important; border-bottom-color: var(--line) !important; fill: #d6dfda !important; }
 .react-flow__minimap { background: #0d1210 !important; border: 1px solid var(--line); }
 
-.landing-page { background: #070a08; }
-.landing-grid {
-  background-image:
-    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
-  background-size: 54px 54px;
-  mask-image: linear-gradient(to bottom, black 0%, black 82%, transparent 100%);
-}
-.landing-glow { background: rgba(199,243,106,.14); filter: blur(120px); }
-.landing-hero-title { font-size: clamp(3.2rem, 7.5vw, 6.5rem); line-height: .93; }
-.landing-preview { transform: perspective(1400px) rotateX(1deg); transform-origin: center top; }
-.landing-card { background: linear-gradient(145deg, rgba(19,25,22,.98), rgba(12,16,14,.98)); border: 1px solid rgba(255,255,255,.075); box-shadow: 0 22px 60px rgba(0,0,0,.18); }
-
-@keyframes pulseGlow {
-  0%, 100% { opacity: 0.7; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.04); }
-}
-
 @keyframes flowPulse {
   0% { stroke-dashoffset: 24; }
   100% { stroke-dashoffset: 0; }

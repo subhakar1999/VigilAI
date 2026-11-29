@@ -38,8 +38,9 @@ def build_scan_bundle(path: Path, name: str | None = None) -> dict[str, Any]:
 
 
 def _detect_framework(path: Path) -> str:
+    from .paths import files
     terms = {"langgraph": "LangGraph", "crewai": "CrewAI", "langchain": "LangChain"}
-    candidates = [path] if path.is_file() else path.rglob("*.py")
+    candidates = [candidate for candidate in files(path) if candidate.suffix == ".py"]
     for candidate in candidates:
         try:
             content = candidate.read_text(encoding="utf-8").lower()

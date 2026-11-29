@@ -2,6 +2,17 @@ const SESSION_TTL_SECONDS = 60 * 60 * 8;
 
 export const AUTH_COOKIE_NAME = "vigilai_session";
 
+export function isProductionMode(): boolean {
+  const mode = process.env.VIGILAI_MODE ?? "local";
+  if (mode !== "local" && mode !== "production") throw new Error("Invalid VIGILAI_MODE");
+  if (mode === "production" && (process.env.VIGILAI_COOKIE_SECURE !== "true" || !process.env.VIGILAI_PUBLIC_ORIGIN?.startsWith("https://"))) throw new Error("Production requires HTTPS origin and secure cookies");
+  return mode === "production";
+}
+
+export function controlPlaneUrl(): string {
+  return process.env.VIGILAI_API_URL ?? "http://localhost:8000";
+}
+
 function getAuthConfig() {
   const username = process.env.VIGILAI_ADMIN_USERNAME;
   const password = process.env.VIGILAI_ADMIN_PASSWORD;
@@ -45,6 +56,7 @@ function constantTimeEqual(left: string, right: string): boolean {
 }
 
 export async function verifyCredentials(username: string, password: string): Promise<boolean> {
+  if (isProductionMode()) throw new Error("Shared credentials are disabled in production");
   const config = getAuthConfig();
   const usernameMatches = constantTimeEqual(username, config.username);
   const passwordMatches = constantTimeEqual(password, config.password);
@@ -52,6 +64,7 @@ export async function verifyCredentials(username: string, password: string): Pro
 }
 
 export async function createSessionToken(username: string): Promise<string> {
+  if (isProductionMode()) throw new Error("Local sessions are disabled in production");
   const { secret } = getAuthConfig();
   const payload = toBase64Url(JSON.stringify({ username, expiresAt: Date.now() + SESSION_TTL_SECONDS * 1000 }));
   return `${payload}.${await hmac(payload, secret)}`;
@@ -60,6 +73,10 @@ export async function createSessionToken(username: string): Promise<string> {
 export async function verifySessionToken(token: string | undefined): Promise<boolean> {
   if (!token) return false;
   try {
+    if (isProductionMode()) {
+      const response = await fetch(`${controlPlaneUrl()}/api/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) });
+      return response.ok;
+    }
     const { username, secret } = getAuthConfig();
     const [payload, signature, extra] = token.split(".");
     if (!payload || !signature || extra || !constantTimeEqual(signature, await hmac(payload, secret))) return false;
@@ -74,7 +91,7 @@ export function sessionCookieOptions() {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
-    secure: process.env.VIGILAI_COOKIE_SECURE === "true",
+    secure: isProductionMode() || process.env.VIGILAI_COOKIE_SECURE === "true",
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   };

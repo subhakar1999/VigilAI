@@ -10,7 +10,6 @@ from typing import Any
 
 MODEL_SUFFIXES = {".pt", ".bin", ".pkl", ".pickle", ".joblib", ".safetensors", ".onnx"}
 DATA_SUFFIXES = {".csv", ".parquet", ".jsonl"}
-EXCLUDED_DIRS = {".git", ".next", ".tox", ".uv-cache", ".uv-python", ".venv", "build", "dist", "node_modules", "venv", "__pycache__"}
 
 
 def _sha256_file(path: Path) -> str:
@@ -22,8 +21,9 @@ def _sha256_file(path: Path) -> str:
 
 
 def emit_aibom(path: str | Path, mcp_dependencies: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    from ..paths import files as iter_files
     root = Path(path)
-    files = [root] if root.is_file() else [candidate for candidate in root.rglob("*") if candidate.is_file() and not any(part in EXCLUDED_DIRS for part in candidate.parts)]
+    files = list(iter_files(root))
     components: list[dict[str, Any]] = []
     for candidate in sorted(files):
         suffix = candidate.suffix.lower()

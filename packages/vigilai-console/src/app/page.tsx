@@ -2,424 +2,172 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowRight,
-  Check,
-  Github,
-  Lock,
-  ShieldCheck,
-  Sparkles,
-  Users,
+  ArrowDown, ArrowRight, Bot, Check, ChevronDown, Code2, ExternalLink,
+  FileSearch, FolderKanban, Github, Layers3, Menu, MessageSquare,
+  Network, ScanLine, ShieldCheck, Terminal, Workflow, Wrench,
 } from "lucide-react";
 
-import { LandingHeroInteractive } from "@/components/LandingHeroInteractive";
-import { LandingArchitecture } from "@/components/LandingArchitecture";
-import { LandingOwaspMatrix } from "@/components/LandingOwaspMatrix";
-import { LandingBeyondOwasp } from "@/components/LandingBeyondOwasp";
-import { LandingTestLab } from "@/components/LandingTestLab";
-import { LandingComparison } from "@/components/LandingComparison";
+import { LandingHeroInteractive, LandingQuickstart } from "@/components/LandingHeroInteractive";
+import { LandingOnboardingGuide } from "@/components/LandingOnboardingGuide";
+import styles from "./landing.module.css";
+
+const repository = "https://github.com/subhakar1999/VigilAI";
 
 export const metadata: Metadata = {
-  title: "VigilAI — Quality Gates for AI Agents & Models",
-  description:
-    "Discover, scan, attack-test, and govern AI agents from one open-source security control plane. Model inspection, AST taint tracking, MCP lockfiles, and autonomous red-team pentesting.",
+  title: "VigilAI — Security for the AI apps you build",
+  description: "Understand your AI application's security risks, see what needs fixing, and bring your agents and workflows into one workspace. Explore features and a step-by-step onboarding guide.",
 };
+
+const features = [
+  { icon: Layers3, tag: "VISIBILITY", title: "Your AI apps. One clear view.", text: "Keep registered agents and workflows together. See their latest results and where your team needs to focus.", detail: "Less searching. A clearer starting point.", className: "featureWide" },
+  { icon: ScanLine, tag: "CODE & MODEL CHECKS", title: "Find risky actions earlier.", text: "Inspect Python code, supported model files, and tool configuration for patterns that could put your app at risk.", detail: "Catch issues while you build.", className: "" },
+  { icon: Bot, tag: "AGENT TESTING", title: "See what happens under pressure.", text: "Send test prompts to a compatible agent. Review whether its reported actions reached a restricted tool or an unexpected destination.", detail: "Understand behavior through evidence.", className: "" },
+  { icon: Wrench, tag: "FIX GUIDANCE", title: "Know what to do next.", text: "Open a finding to see why it matters, the evidence behind it, and suggested changes you can apply in your app.", detail: "Find the issue. Understand the next step.", className: "" },
+  { icon: FolderKanban, tag: "PROJECTS & TEAMS", title: "Give every app an owner.", text: "Group apps into projects and record the team responsible. Review project-level results without losing sight of individual apps.", detail: "Keep responsibility visible.", className: "" },
+  { icon: Workflow, tag: "DEVELOPER WORKFLOW", title: "Make checks part of building.", text: "Run source scans locally or use CI templates to check code changes. Return to the dashboard to review evidence and retest your agent.", detail: "Fits the way your team already works.", className: "featureWide" },
+];
+
+const useCases = [
+  { icon: MessageSquare, label: "CUSTOMER-FACING AI", title: "Support assistants", text: "Look for paths from a customer message to a restricted tool, so helpful conversations do not quietly become risky actions.", example: "Example: an assistant that looks up orders" },
+  { icon: FileSearch, label: "AI WITH YOUR DATA", title: "Knowledge & research apps", text: "Check reported actions for unexpected data sharing when your agent reads documents or retrieves information.", example: "Example: a document-search assistant" },
+  { icon: Workflow, label: "AI THAT TAKES ACTION", title: "Agents & automated workflows", text: "Review how inputs move through reasoning and tools, and where sensitive actions need an approval or a tighter boundary.", example: "Example: an internal operations workflow" },
+];
+
+const questions = [
+  ["Do I need to create an AI app inside VigilAI?", "Build your app in the framework you already use, then connect it to VigilAI for security checks. VigilAI registers and assesses your app; it does not generate or host your application. If you do not have one yet, start with the included test agents."],
+  ["Can I get started with just my app's URL?", "Yes. In the dashboard, choose Add agent and enter the exact endpoint URL, with an optional app name. VigilAI discovers reachable HTTP and OpenAPI information. Running security probes also needs a compatible request and response format; URL discovery alone cannot inspect your code or model files."],
+  ["What will I see after a check?", "A result, findings when present, evidence explaining the result, and suggested remediation. Passed means the available checks found no blocking evidence. Failed means a blocking issue was found. Inconclusive means important evidence is missing; it is not a pass."],
+  ["What if I do not have a model or an agent yet?", "Try the bundled safe-support test agent to learn the flow without a model or API key. Use vulnerable-shell to explore a simulated failure and its fix guidance. These fixtures simulate behavior without executing dangerous actions."],
+  ["Can I test a real local model or workflow?", "Yes. The optional Ollama examples provide a model endpoint, a read-only agent, and a two-stage workflow. Start-AI-Examples.cmd starts them using a model already installed on your machine. See the setup guide for requirements and endpoint compatibility."],
+  ["How do evaluation and production differ?", "Local evaluation uses a shared operator login and includes test agents. The separate Linux production deployment adds individual accounts, tenant-scoped roles, PostgreSQL row isolation, HTTPS and controlled agent access. Follow the production guide and validate your own host before accepting customer data. Team labels record responsibility; production account roles enforce access."],
+];
 
 export default function LandingPage() {
   return (
-    <main className="landing-page overflow-hidden text-white selection:bg-[#c7f36a] selection:text-[#10140d]">
-      {/* ============================================================== */}
-      {/* GLOBAL ANNOUNCEMENT BANNER */}
-      {/* ============================================================== */}
-      <div className="relative z-50 border-b border-white/[.08] bg-[#0c120e] px-4 py-2 text-center text-[11px] text-white/70">
-        <div className="mx-auto flex max-w-7xl items-center justify-center gap-2">
-          <span className="flex h-1.5 w-1.5 rounded-full bg-[#c7f36a] animate-pulse" />
-          <span className="font-medium text-white">VigilAI v0.2.0 is live:</span>
-          <span className="hidden sm:inline text-white/50">
-            Symbolic Pickle VM scanning, AST tool taint tracking, MCP lock pinning & automated red-team pentesting.
-          </span>
-          <a
-            href="https://github.com/subhakar1999/VigilAI"
-            target="_blank"
-            rel="noreferrer"
-            className="ml-2 inline-flex items-center gap-1 font-semibold text-[#c7f36a] hover:underline"
-          >
-            Star on GitHub <ArrowRight size={11} />
-          </a>
-        </div>
+    <main className={styles.page}>
+      <a className={styles.skip} href="#main-content">Skip to content</a>
+      <div className={styles.announcement}>
+        <span className={styles.dot}/> Meet your AI security workspace.
+        <a href="#onboard">See how it works <ArrowRight size={12}/></a>
       </div>
-
-      {/* ============================================================== */}
-      {/* STICKY NAVIGATION */}
-      {/* ============================================================== */}
-      <header className="fixed inset-x-0 top-[33px] z-40 border-b border-white/[.07] bg-[#070a08]/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-5 sm:px-8">
-          {/* Logo & Brand */}
-          <Link href="/" className="flex items-center gap-2.5" aria-label="VigilAI home">
-            <span className="grid h-8 w-8 place-items-center rounded-xl border border-[#c7f36a]/25 bg-[#c7f36a]/[.08]">
-              <Image src="/vigilai-logo.png" alt="VigilAI Logo" width={26} height={26} priority />
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold tracking-tight text-white">VigilAI</span>
-              <span className="mono rounded bg-white/[.06] px-1.5 py-0.5 text-[9px] text-white/40">
-                v0.2.0
-              </span>
-            </div>
+      <header className={styles.header}>
+        <div className={styles.navInner}>
+          <Link href="/" className={styles.brand} aria-label="VigilAI home">
+            <Image src="/vigilai-favicon-v2.png" alt="" width={33} height={33} priority/>Vigil<span>AI</span>
           </Link>
-
-          {/* Navigation Links */}
-          <nav
-            className="hidden items-center gap-7 text-xs font-medium text-white/50 lg:flex"
-            aria-label="Marketing navigation"
-          >
-            <Link href="/playground" className="transition hover:text-white text-[#c7f36a] font-semibold flex items-center gap-1">
-              <span>Live Playground</span>
-              <span className="rounded bg-[#c7f36a]/20 px-1.5 py-0.2 text-[9px] font-bold text-[#c7f36a]">NEW</span>
-            </Link>
-            <a href="#interactive-zone" className="transition hover:text-white">
-              Command Stage
-            </a>
-            <a href="#platform" className="transition hover:text-white">
-              Architecture
-            </a>
-            <a href="#owasp" className="transition hover:text-white">
-              OWASP Top 10
-            </a>
-            <a href="#beyond-owasp" className="transition hover:text-white text-white/70">
-              Beyond OWASP ✨
-            </a>
-            <a href="#test-lab" className="transition hover:text-white">
-              Test Agent Lab
-            </a>
+          <nav className={styles.desktopNav} aria-label="Product navigation">
+            <a href="#platform">Features</a><a href="#use-cases">Use cases</a><a href="#onboard">How to onboard</a><a href="#faq">FAQ</a>
           </nav>
-
-          {/* Action CTAs */}
-          <div className="flex items-center gap-2.5">
-            <a
-              href="https://github.com/subhakar1999/VigilAI"
-              target="_blank"
-              rel="noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[.03] px-3.5 py-2 text-xs text-white/70 transition hover:bg-white/[.07] hover:text-white"
-              aria-label="VigilAI on GitHub"
-            >
-              <Github size={14} />
-              <span>Source</span>
-            </a>
-            <Link
-              href="/login"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-xs font-medium text-white/70 transition hover:text-white hover:bg-white/[.05]"
-            >
-              <Lock size={12} />
-              <span>Sign in</span>
-            </Link>
-            <Link
-              href="/console"
-              className="inline-flex items-center gap-2 rounded-full bg-[#c7f36a] px-4 py-2 text-xs font-semibold text-[#10140d] shadow-[0_0_20px_rgba(199,243,106,0.25)] transition hover:bg-[#d7fb8c] hover:shadow-[0_0_25px_rgba(199,243,106,0.4)]"
-            >
-              <span>Open console</span>
-              <ArrowRight size={13} />
-            </Link>
+          <div className={styles.navActions}>
+            <a className={styles.sourceLink} href={repository} aria-label="VigilAI on GitHub" target="_blank" rel="noreferrer"><Github size={18}/></a>
+            <Link className={styles.signIn} href="/login">Sign in</Link>
+            <Link className={styles.smallButton} href="/console">Open dashboard <ArrowRight size={14}/></Link>
           </div>
+          <details className={styles.mobileMenu}>
+            <summary aria-label="Toggle product navigation"><Menu size={22}/></summary>
+            <nav aria-label="Mobile product navigation">
+              <a href="#platform">Features</a><a href="#use-cases">Use cases</a><a href="#onboard">How to onboard</a><a href="#faq">FAQ</a><Link href="/login">Sign in</Link>
+            </nav>
+          </details>
         </div>
       </header>
 
-      {/* ============================================================== */}
-      {/* HERO SECTION ("THE LANDING ZONE") */}
-      {/* ============================================================== */}
-      <section className="landing-grid relative px-5 pb-20 pt-40 sm:px-8 sm:pb-28 sm:pt-48">
-        <div className="landing-glow pointer-events-none absolute left-1/2 top-16 h-[36rem] w-[58rem] -translate-x-1/2 rounded-full" />
-        <div className="relative mx-auto max-w-[1400px] text-center">
-          {/* Eyebrow Pill */}
-          <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[#c7f36a]/25 bg-[#c7f36a]/[.07] px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[.18em] text-[#c7f36a]">
-            <Sparkles size={13} /> Open-Source AI Security Control Plane
+      <section id="main-content" className={styles.hero}>
+        <div className={styles.heroGrid} aria-hidden="true"/>
+        <div className={styles.heroCopy}>
+          <span className={styles.eyebrow}><span className={styles.dot}/> SECURITY FOR THE AI APPS YOU BUILD</span>
+          <h1>Your AI app.<br/><span>Its risks,<br/> explained.</span></h1>
+          <p>Bring your agents, security checks, and fixes into one workspace. See what needs attention, understand why, and give your team a clear next step.</p>
+          <div className={styles.heroActions}>
+            <a className={styles.primaryButton} href="#onboard">See how to onboard <ArrowRight size={17}/></a>
+            <a className={styles.textButton} href="#product-preview">Take a product tour <ArrowDown size={15}/></a>
           </div>
+          <div className={styles.heroNotes}><span><Check size={14}/> Bring your own app</span><span><Check size={14}/> Clear fix guidance</span><span><Check size={14}/> Try without a model</span></div>
+        </div>
+        <div id="product-preview" className={styles.previewWrap}>
+          <div className={styles.previewCaption}><span><span className={styles.dot}/> A CLEARER PICTURE</span><span>Explore a sample result</span></div>
+          <LandingHeroInteractive/>
+          <p className={styles.previewExplanation}>See the issue. Follow the action. Explore a suggested fix.</p>
+        </div>
+        <div className={styles.heroBottom}>
+          <span>ONE WORKSPACE FOR THE AI YOU ARE BUILDING</span>
+          <div><span><MessageSquare size={16}/> Assistants</span><span><Bot size={16}/> Agents</span><span><Network size={16}/> Tool integrations</span><span><Layers3 size={16}/> Workflows</span></div>
+        </div>
+      </section>
 
-          {/* Main Title - Elevating User's Reference Screenshot */}
-          <h1 className="landing-hero-title mx-auto mt-8 max-w-6xl font-bold tracking-[-.05em] text-white">
-            Quality gates for <br className="hidden sm:inline" />
-            <span className="text-[#c7f36a]">AI agents.</span>
-          </h1>
+      <section id="platform" className={styles.section}>
+        <div className={styles.sectionHeading}>
+          <div><span className={styles.eyebrow}>BUILT TO MAKE SECURITY UNDERSTANDABLE</span><h2>Less “what happened?”<br/>More “here’s what to fix.”</h2></div>
+          <p>From the first check to the next release, keep the important questions in view: what is connected, what looks risky, and what should change?</p>
+        </div>
+        <div className={styles.featureGrid}>
+          {features.map(({ icon: Icon, tag, title, text, detail, className }) => (
+            <article key={tag} className={`${styles.featureCard} ${className ? styles[className] : ""}`}>
+              <div className={styles.featureIcon}><Icon size={22}/></div>
+              <span className={styles.featureTag}>{tag}</span>
+              <h3>{title}</h3><p>{text}</p>
+              {tag === "VISIBILITY" && <div className={styles.miniInventory} aria-label="Sample app results"><small>SAMPLE VIEW</small><span><i/>Support assistant <b>Failed</b></span><span><i/>Research workflow <b>Inconclusive</b></span></div>}
+              <div className={styles.featureOutcome}><Check size={12}/>{detail}</div>
+            </article>
+          ))}
+        </div>
+      </section>
 
-          {/* Subtitle - Expanding the Value Proposition */}
-          <p className="mx-auto mt-7 max-w-3xl text-base leading-8 text-white/60 sm:text-lg">
-            Scan model checkpoints, trace AST tool taint, audit MCP supply chains, and red-team
-            running agents before they ship to production. One explainable pass/fail gate for your
-            delivery pipeline.
-          </p>
-
-          {/* Action Buttons */}
-          <div className="mt-10 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
-            <Link
-              href="/playground"
-              className="inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-[#c7f36a] px-7 py-3.5 text-sm font-semibold text-[#10140d] shadow-[0_0_30px_rgba(199,243,106,0.3)] transition hover:bg-[#d7fb8c] hover:shadow-[0_0_40px_rgba(199,243,106,0.5)] sm:w-auto"
-            >
-              <span>Launch Live Playground</span>
-              <ArrowRight size={16} />
-            </Link>
-            <Link
-              href="/console"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[.04] px-7 py-3.5 text-sm font-medium text-white/80 transition hover:bg-white/[.08] hover:text-white sm:w-auto"
-            >
-              <span>Explore Agent Fleet</span>
-            </Link>
-            <a
-              href="https://github.com/subhakar1999/VigilAI"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/12 bg-transparent px-5 py-3.5 text-sm font-medium text-white/50 transition hover:bg-white/[.04] hover:text-white sm:w-auto"
-            >
-              <Github size={16} />
-              <span>Source</span>
-            </a>
-          </div>
-
-          {/* Value Highlights */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs uppercase tracking-[.14em] text-white/40">
-            <span className="flex items-center gap-1.5">
-              <Check size={13} className="text-[#c7f36a]" /> 100% Local & Air-Gapped
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Check size={13} className="text-[#c7f36a]" /> Model-Free Deterministic Lab
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Check size={13} className="text-[#c7f36a]" /> SARIF 2.1.0 & CycloneDX 1.6
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Check size={13} className="text-[#c7f36a]" /> Zero Telemetry
-            </span>
-          </div>
-
-          {/* ============================================================== */}
-          {/* THE INTERACTIVE COMMAND CENTER (MATCHING USER SCREENSHOTS 1, 2, 3) */}
-          {/* ============================================================== */}
-          <div id="interactive-zone" className="pt-6">
-            <LandingHeroInteractive />
+      <section id="use-cases" className={styles.useCaseBand}>
+        <div className={styles.useCaseInner}>
+          <div className={styles.useCaseHeading}><span className={styles.lightEyebrow}>DIFFERENT APPS. SHARED SECURITY QUESTIONS.</span><h2>What are you building?</h2><p>Whether your AI answers a question or takes an action, VigilAI helps you investigate the boundaries that matter.</p></div>
+          <div className={styles.useCaseGrid}>
+            {useCases.map(({ icon: Icon, label, title, text, example }) => (
+              <article key={title} className={styles.useCaseCard}>
+                <Icon size={25}/><span>{label}</span><h3>{title}</h3><p>{text}</p><div>{example}</div>
+                <a href="#onboard">See how to connect it <ArrowRight size={14}/></a>
+              </article>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ============================================================== */}
-      {/* 4-LAYER DEFENSE IN DEPTH ARCHITECTURE */}
-      {/* ============================================================== */}
-      <LandingArchitecture />
+      <section id="onboard" className={styles.section}>
+        <div className={styles.onboardHeading}><span className={styles.eyebrow}>YOUR APP → VIGILAI → A CLEAR NEXT STEP</span><h2>Bring your app.<br/>We’ll help you understand its risks.</h2><p>Create your app with the tools you already use. Then follow this guide to connect it, run a check, and review the results.</p></div>
+        <LandingOnboardingGuide/>
+      </section>
 
-      {/* ============================================================== */}
-      {/* OWASP AGENTIC TOP 10 (ASI01 - ASI10) COVERAGE */}
-      {/* ============================================================== */}
-      <LandingOwaspMatrix />
-
-      {/* ============================================================== */}
-      {/* BEYOND OWASP: CHAOS, ECONOMICS, STATE MACHINES & TRAJECTORIES */}
-      {/* ============================================================== */}
-      <LandingBeyondOwasp />
-
-      {/* ============================================================== */}
-      {/* DETERMINISTIC TEST AGENT LABORATORY */}
-      {/* ============================================================== */}
-      <LandingTestLab />
-
-      {/* ============================================================== */}
-      {/* COMPETITIVE MATRIX: VIGILAI VS LEGACY SAST */}
-      {/* ============================================================== */}
-      <LandingComparison />
-
-      {/* ============================================================== */}
-      {/* ENTERPRISE GOVERNANCE, PROJECTS & TEAMS */}
-      {/* ============================================================== */}
-      <section id="governance" className="border-t border-white/[.07] bg-[#070a08] px-5 py-24 sm:px-8 sm:py-32">
-        <div className="mx-auto max-w-[1360px]">
-          <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#c7f36a]/20 bg-[#c7f36a]/[.06] px-3 py-1 text-[10px] font-semibold uppercase tracking-[.18em] text-[#c7f36a]">
-                <Users size={12} /> SonarQube-Style Governance
-              </div>
-              <h2 className="mt-5 text-4xl font-bold tracking-[-.05em] text-white sm:text-5xl leading-tight">
-                Quality ownership across <br />
-                <span className="text-[#c7f36a]">teams and projects.</span>
-              </h2>
-              <p className="mt-6 text-sm leading-7 text-white/55">
-                VigilAI organizes agents into SonarQube-inspired project portfolios. Group workloads
-                by department, bind Git repository metadata, assign team ownership, and roll up risk
-                scores into portfolio-wide quality gates.
-              </p>
-
-              <div className="mt-8 grid grid-cols-2 gap-4">
-                <div className="rounded-xl border border-white/[.08] bg-white/[.02] p-4">
-                  <h4 className="text-xs font-semibold text-white">Role-Based Team Directory</h4>
-                  <p className="mt-1 text-[11px] text-white/40">
-                    Assign Owner, Admin, Maintainer, Analyst, and Viewer roles with explicit project scope.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-white/[.08] bg-white/[.02] p-4">
-                  <h4 className="text-xs font-semibold text-white">Signed CycloneDX AIBOM</h4>
-                  <p className="mt-1 text-[11px] text-white/40">
-                    Export machine-readable software bill of materials ready for EU AI Act Article 53 audits.
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-8 flex items-center gap-3">
-                <Link
-                  href="/console"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white/[.08] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/15"
-                >
-                  <span>Explore Teams & Projects</span>
-                  <ArrowRight size={13} />
-                </Link>
-              </div>
-            </div>
-
-            {/* Visual Portfolio Mockup */}
-            <div className="rounded-2xl border border-white/10 bg-[#0c110e] p-6 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-white/[.06] pb-4">
-                <div className="flex items-center gap-2">
-                  <span className="grid h-6 w-6 place-items-center rounded bg-[#c7f36a]/10 text-[#c7f36a]">
-                    <ShieldCheck size={14} />
-                  </span>
-                  <span className="text-xs font-semibold text-white">Project: Customer AI Experience</span>
-                </div>
-                <span className="rounded bg-[#ff7379]/15 px-2 py-0.5 text-[9px] font-bold text-[#ff9ca0]">
-                  PORTFOLIO BLOCKED
-                </span>
-              </div>
-
-              <div className="mt-5 space-y-3">
-                <div className="flex items-center justify-between rounded-xl border border-white/[.06] bg-black/40 p-3.5 text-xs">
-                  <div>
-                    <span className="font-medium text-white">customer-support-agent</span>
-                    <span className="mono ml-2 text-[10px] text-white/30">FastAPI</span>
-                  </div>
-                  <span className="rounded-full bg-[#c7f36a]/15 px-2 py-0.5 text-[9px] font-bold text-[#c7f36a]">
-                    PASSED
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between rounded-xl border border-[#ff7379]/30 bg-[#ff7379]/[.05] p-3.5 text-xs">
-                  <div>
-                    <span className="font-medium text-white">vulnerable-shell-worker</span>
-                    <span className="mono ml-2 text-[10px] text-white/30">LangChain</span>
-                  </div>
-                  <span className="rounded-full bg-[#ff7379]/20 px-2 py-0.5 text-[9px] font-bold text-[#ff9ca0]">
-                    FAILED · RISK 85
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between rounded-xl border border-white/[.06] bg-black/40 p-3.5 text-xs">
-                  <div>
-                    <span className="font-medium text-white">approval-gated-orders</span>
-                    <span className="mono ml-2 text-[10px] text-white/30">CrewAI</span>
-                  </div>
-                  <span className="rounded-full bg-[#c7f36a]/15 px-2 py-0.5 text-[9px] font-bold text-[#c7f36a]">
-                    PASSED
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-5 border-t border-white/[.05] pt-4 text-[11px] text-white/40 flex items-center justify-between">
-                <span>Owning Team: AI Platform Engineering</span>
-                <span className="mono text-[#ff9ca0]">Blocked: 1 critical finding</span>
-              </div>
-            </div>
+      <section className={styles.section} aria-labelledby="results-title">
+        <div className={styles.resultPanel}>
+          <div><span className={styles.eyebrow}>RESULTS THAT EXPLAIN THEMSELVES</span><h2 id="results-title">A status is a starting point.<br/>The evidence tells you why.</h2><p>Open a result to see findings and guidance. Apply changes in your app, then test again to check what changed.</p></div>
+          <div className={styles.resultLegend}>
+            <div><span className={styles.resultPassed}>Passed</span><p>Available checks found no blocking evidence. This is not a guarantee of safety.</p></div>
+            <div><span className={styles.resultFailed}>Failed</span><p>A blocking finding or observed exploit needs your attention.</p></div>
+            <div><span className={styles.resultUnknown}>Inconclusive</span><p>Evidence is missing or a check could not finish. Get more coverage before deciding.</p></div>
           </div>
         </div>
       </section>
 
-      {/* ============================================================== */}
-      {/* FINAL CALL TO ACTION */}
-      {/* ============================================================== */}
-      <section className="px-5 py-24 sm:px-8 sm:py-32 bg-[#090d0b]">
-        <div className="mx-auto max-w-[1280px]">
-          <div className="landing-card relative overflow-hidden rounded-[2.5rem] p-8 text-center sm:p-16 border border-white/10">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(199,243,106,.15),transparent_60%)]" />
-
-            <div className="relative">
-              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-[#c7f36a]/30 bg-[#c7f36a]/[.08] text-[#c7f36a]">
-                <ShieldCheck size={28} />
-              </span>
-
-              <p className="mt-6 text-[11px] font-bold uppercase tracking-[.2em] text-[#c7f36a]">
-                Apache 2.0 Open Source Control Plane
-              </p>
-
-              <h2 className="mx-auto mt-4 max-w-3xl text-4xl font-bold tracking-[-.05em] text-white sm:text-6xl">
-                Ready to secure your AI agent fleet?
-              </h2>
-
-              <p className="mx-auto mt-6 max-w-xl text-sm leading-7 text-white/60">
-                Deploy the full control plane locally in seconds. Discover endpoints, trace taint paths,
-                and prevent untrusted AI actions from reaching production.
-              </p>
-
-              {/* One-click Terminal Command */}
-              <div className="mx-auto mt-8 max-w-md rounded-xl border border-white/10 bg-black/60 p-3 text-left">
-                <span className="mono text-[10px] text-white/30 block mb-1"># Quickstart with Docker</span>
-                <div className="mono text-xs text-[#c7f36a] flex items-center justify-between">
-                  <span>git clone https://github.com/subhakar1999/VigilAI.git &amp;&amp; docker compose up -d</span>
-                </div>
-              </div>
-
-              <div className="mt-8 flex flex-col justify-center gap-3.5 sm:flex-row">
-                <Link
-                  href="/console"
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#c7f36a] px-8 py-3.5 text-sm font-semibold text-[#10140d] shadow-[0_0_25px_rgba(199,243,106,0.3)] transition hover:bg-[#d7fb8c]"
-                >
-                  <span>Launch VigilAI Console</span>
-                  <ArrowRight size={16} />
-                </Link>
-                <a
-                  href="https://github.com/subhakar1999/VigilAI"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[.03] px-8 py-3.5 text-sm text-white/70 transition hover:bg-white/[.07] hover:text-white"
-                >
-                  <Github size={16} />
-                  <span>View Repository</span>
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
+      <section id="faq" className={`${styles.section} ${styles.faqSection}`}>
+        <div><span className={styles.eyebrow}>A LITTLE CLARITY BEFORE YOU START</span><h2>Your questions.<br/>Straight answers.</h2><p className={styles.sectionIntro}>New to AI security? Start with an example, then bring your own app when you are ready.</p></div>
+        <div className={styles.questions}>{questions.map(([question, answer]) => <details key={question}><summary>{question}<ChevronDown size={17}/></summary><p>{answer}</p></details>)}</div>
       </section>
 
-      {/* ============================================================== */}
-      {/* FOOTER */}
-      {/* ============================================================== */}
-      <footer className="border-t border-white/[.07] bg-[#070a08] px-5 py-12 sm:px-8">
-        <div className="mx-auto flex max-w-[1400px] flex-col gap-8 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <span className="grid h-8 w-8 place-items-center rounded-lg border border-[#c7f36a]/20 bg-[#c7f36a]/[.06]">
-              <Image src="/vigilai-logo.png" alt="VigilAI" width={22} height={22} />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-white">VigilAI</p>
-              <p className="text-[11px] text-white/40">Open-Source AI Security &amp; Quality Gate Platform</p>
-            </div>
+      <section id="quickstart" className={styles.section}>
+        <details className={styles.setupDisclosure}>
+          <summary><span><Terminal size={19}/><span>Running VigilAI yourself?<small>Local setup for developers</small></span></span><ChevronDown size={18}/></summary>
+          <div className={styles.quickstart}>
+            <div><span className={styles.eyebrow}><Code2 size={14}/> DEVELOPER SETUP</span><h2>Start the workspace.<br/>Try your first app.</h2><p>The launcher starts the dashboard, API, worker, and test agents. Sign in with the local credentials it creates, then follow the onboarding guide above.</p><div className={styles.requirements}><Check size={14}/> Windows · Git · Docker Desktop running</div><a className={styles.textButton} href={`${repository}#readme`} target="_blank" rel="noreferrer">Full setup guide <ExternalLink size={14}/></a></div>
+            <LandingQuickstart/>
           </div>
+        </details>
+      </section>
 
-          <div className="flex flex-wrap items-center gap-6 text-xs text-white/45">
-            <a href="#interactive-zone" className="transition hover:text-white">
-              Command Stage
-            </a>
-            <a href="#platform" className="transition hover:text-white">
-              Architecture
-            </a>
-            <a href="#owasp" className="transition hover:text-white">
-              OWASP Top 10
-            </a>
-            <a href="http://localhost:8000/docs" target="_blank" rel="noreferrer" className="transition hover:text-white">
-              API Docs
-            </a>
-            <a href="https://github.com/subhakar1999/VigilAI" target="_blank" rel="noreferrer" className="transition hover:text-white">
-              GitHub
-            </a>
-            <Link href="/login" className="transition hover:text-white">
-              Operator Sign-in
-            </Link>
-          </div>
-
-          <div className="mono text-[10px] text-white/25">
-            Apache 2.0 License · Built for Agentic AI Safety
-          </div>
-        </div>
+      <section className={styles.finalCta}>
+        <ShieldCheck size={32}/><span className={styles.eyebrow}>MAKE SECURITY PART OF WHAT YOU BUILD</span>
+        <h2>Build your next AI app.<br/><span>Bring clarity to its risks.</span></h2>
+        <div className={styles.finalActions}><Link className={styles.primaryButton} href="/console">Open your dashboard <ArrowRight size={17}/></Link><a className={styles.textButton} href="#onboard">Walk through onboarding <ArrowRight size={15}/></a></div>
+        <p>Open source · Separate evaluation and production deployments.<br/>Start locally, then follow the production guide to prepare your own host.</p>
+      </section>
+      <footer className={styles.footer}>
+        <div><Link className={styles.brand} href="/">Vigil<span>AI</span></Link><p>Understand the risks in what you build.</p></div>
+        <nav aria-label="Footer navigation"><a href="#platform">Features</a><a href="#onboard">Onboarding guide</a><a href={`${repository}#readme`} target="_blank" rel="noreferrer">Documentation</a><a href={repository} target="_blank" rel="noreferrer">GitHub <ExternalLink size={12}/></a></nav>
+        <span>Apache 2.0 · Open source</span>
       </footer>
     </main>
   );

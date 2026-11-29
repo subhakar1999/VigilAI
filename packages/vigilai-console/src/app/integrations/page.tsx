@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { CicdWebhookGenerator } from "@/components/CicdWebhookGenerator";
 
 export const metadata: Metadata = {
-  title: "CI/CD & Alert Webhooks — VigilAI",
-  description: "Generate copyable GitHub Actions, GitLab CI workflows, and real-time alert webhooks for AI agent security gates.",
+  title: "Source scan CI templates — VigilAI",
+  description: "Generate source-scanning CI configurations and review an illustrative webhook payload.",
 };
 
 export default function IntegrationsPage() {

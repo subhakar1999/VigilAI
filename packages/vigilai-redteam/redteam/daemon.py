@@ -9,7 +9,7 @@ import os
 import httpx
 import typer
 
-from .harness import RedTeamHarness, claim_next, http_executor, post_callback, post_failure
+from .harness import RedTeamHarness, api_token, claim_next, http_executor, post_callback, post_failure
 
 
 app = typer.Typer(no_args_is_help=True)
@@ -22,19 +22,20 @@ async def _assess(
     request_id: str | None = None,
     worker_id: str | None = None,
     tool_schemas: list[dict[str, object]] | None = None,
+    lease_token: str | None = None,
 ) -> dict[str, object]:
     async def execute(episode):
         timeout = max(1.0, float(os.getenv("VIGILAI_PENTEST_TIMEOUT_SECONDS", "180")))
         return await http_executor(endpoint, episode, timeout=timeout)
 
     assessment = await RedTeamHarness(execute).run(tool_schemas=tool_schemas)
-    callback = await post_callback(server, workload_id, assessment, request_id, worker_id)
+    callback = await post_callback(server, workload_id, assessment, request_id, worker_id, lease_token)
     typer.echo(f"episodes={assessment.total_episodes} successes={assessment.successful_exploits} asr={assessment.attack_success_rate:.2%} gate={callback['quality_gate_status']}")
     return callback
 
 
 async def _run(server: str, workload_id: str) -> None:
-    async with httpx.AsyncClient(timeout=30.0, headers={"Authorization": f"Bearer {os.getenv('VIGILAI_API_TOKEN', '')}"}) as client:
+    async with httpx.AsyncClient(timeout=30.0, headers={"Authorization": f"Bearer {api_token()}"}, trust_env=False) as client:
         response = await client.get(f"{server.rstrip('/')}/api/v1/workloads/{workload_id}")
         response.raise_for_status()
         workload = response.json()
@@ -47,7 +48,14 @@ async def _run(server: str, workload_id: str) -> None:
 
 async def _watch(server: str, worker_id: str, poll_interval: float, once: bool) -> None:
     while True:
-        lease = await claim_next(server, worker_id)
+        try:
+            lease = await claim_next(server, worker_id)
+        except httpx.HTTPError as exc:
+            typer.echo(f"Control plane unavailable ({type(exc).__name__}); retrying.", err=True)
+            if once:
+                raise
+            await asyncio.sleep(min(30.0, poll_interval * 2))
+            continue
         if lease is None:
             if once:
                 return
@@ -62,11 +70,13 @@ async def _watch(server: str, worker_id: str, poll_interval: float, once: bool) 
                 request_id,
                 worker_id,
                 list(lease.get("tool_schemas", [])),
+                lease.get("lease_token"),
             )
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            await post_failure(server, request_id, worker_id, f"{type(exc).__name__}: {exc}")
+            error = f"{type(exc).__name__}: assessment could not finish" if os.getenv("VIGILAI_MODE") == "production" else f"{type(exc).__name__}: {exc}"
+            await post_failure(server, request_id, worker_id, error, lease.get("lease_token"))
             typer.echo(f"request={request_id} failed: {exc}", err=True)
         if once:
             return

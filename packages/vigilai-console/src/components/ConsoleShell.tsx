@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BookOpen, Boxes, FolderKanban, Github, LogOut, Menu, Network, Shield, Users, Workflow, X, Zap } from "lucide-react";
+import { BookOpen, Boxes, FolderKanban, Github, LogOut, Menu, Network, Shield, Users, Workflow, X, Zap } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -9,14 +9,15 @@ import { ReactNode, useState } from "react";
 const navigation = [
   { label: "Agent fleet", href: "/console", icon: Boxes },
   { label: "Live Playground", href: "/playground", icon: Workflow },
-  { label: "CI/CD & Webhooks", href: "/integrations", icon: Zap },
+  { label: "CI/CD templates", href: "/integrations", icon: Zap },
   { label: "Projects", href: "/projects", icon: FolderKanban },
   { label: "Teams", href: "/teams", icon: Users },
+  { label: "Access & API keys", href: "/settings", icon: Shield },
   { label: "Security posture", href: "/console#workloads", icon: Shield },
   { label: "API explorer", href: "http://localhost:8000/docs", icon: Network, external: true },
 ];
 
-export function ConsoleShell({ children }: { children: ReactNode }) {
+export function ConsoleShell({ children, production = false }: { children: ReactNode; production?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -24,7 +25,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   const pageContext = pathname.startsWith("/playground")
     ? { title: "Agent Playground", subtitle: "Interactive adversarial probe & execution DAG simulator" }
     : pathname.startsWith("/integrations")
-      ? { title: "CI/CD & Webhooks", subtitle: "Copyable GitHub Actions, GitLab CI & Alert Webhooks" }
+      ? { title: "CI/CD templates", subtitle: "Source scan configurations and example payloads" }
       : pathname.startsWith("/projects")
         ? { title: "Projects", subtitle: "Quality ownership across agent portfolios" }
         : pathname.startsWith("/teams")
@@ -36,9 +37,12 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   if (pathname === "/" || pathname === "/login") return <>{children}</>;
 
   async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/login");
-    router.refresh();
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST", signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error("Logout failed");
+      router.replace("/login");
+      router.refresh();
+    } catch { window.alert("Sign out could not complete. Please try again."); }
   }
 
   const sidebar = (
@@ -53,22 +57,23 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
       <div className="px-3 py-4">
         <div className="mb-5 rounded-lg border border-white/[.07] bg-white/[.025] p-3">
-          <div className="flex items-center justify-between"><span className="text-xs font-medium text-white/75">Local workspace</span><span className="h-2 w-2 rounded-full bg-[#c7f36a] shadow-[0_0_10px_#c7f36a80]"/></div>
-          <p className="mt-1 text-[11px] text-white/32">Docker control plane</p>
+          <div className="flex items-center justify-between"><span className="text-xs font-medium text-white/75">{production ? "Tenant workspace" : "Evaluation workspace"}</span><Shield size={12} className="text-[#c7f36a]"/></div>
+          <p className="mt-1 text-[11px] text-white/32">{production ? "Individual account access" : "Shared operator access"}</p>
         </div>
         <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[.16em] text-white/25">Workspace</p>
         <nav className="space-y-1" aria-label="Primary navigation">
-          {navigation.map(({ label, href, icon: Icon, external }) => {
+          {navigation.filter((item) => !production || item.label !== "API explorer").map(({ label, href, icon: Icon, external }) => {
             const active = label === "Agent fleet"
               ? pathname === "/console"
               : label === "Live Playground"
                 ? pathname.startsWith("/playground")
-                : label === "CI/CD & Webhooks"
+                : label === "CI/CD templates"
                   ? pathname.startsWith("/integrations")
                   : label === "Projects"
                     ? pathname.startsWith("/projects")
                     : label === "Teams"
                       ? pathname.startsWith("/teams")
+                      : label === "Access & API keys" ? pathname.startsWith("/settings")
                       : label === "Security posture" && isWorkload;
             const content = <><Icon size={15}/><span>{label}</span>{external ? <span className="ml-auto text-[9px] text-white/25">↗</span> : null}</>;
             const classes = `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] transition ${active ? "bg-white/[.07] text-white shadow-[inset_2px_0_0_#c7f36a]" : "text-white/45 hover:bg-white/[.04] hover:text-white/75"}`;
@@ -100,7 +105,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             <button className="rounded-lg border border-white/[.08] p-2 text-white/50 hover:bg-white/[.05] hover:text-white lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={17}/></button>
             <div><p className="text-sm font-medium">{pageContext.title}</p><p className="hidden text-[11px] text-white/30 sm:block">{pageContext.subtitle}</p></div>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-white/[.07] bg-white/[.025] px-3 py-1.5 text-[11px] text-white/45"><Activity size={13} className="text-[#c7f36a]"/><span className="hidden sm:inline">Control plane</span><span className="text-[#c7f36a]">online</span></div>
+          <div className="flex items-center gap-2 rounded-full border border-white/[.07] bg-white/[.025] px-3 py-1.5 text-[11px] text-white/45"><Shield size={13} className="text-[#c7f36a]"/><span>{production ? "Tenant access" : "Local evaluation"}</span></div>
         </header>
         {children}
       </div>

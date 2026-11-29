@@ -4,8 +4,9 @@ import Image from "next/image";
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { safeReturnPath } from "@/lib/navigation";
 
-export function LoginForm({ returnTo }: { returnTo: string }) {
+export function LoginForm({ returnTo, production = false }: { returnTo: string; production?: boolean }) {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -20,13 +21,14 @@ export function LoginForm({ returnTo }: { returnTo: string }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
+        signal: AbortSignal.timeout(15000),
       });
       const payload = await response.json() as { detail?: string };
       if (!response.ok) throw new Error(payload.detail ?? "Login failed");
-      router.replace(returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/console");
+      router.replace(safeReturnPath(returnTo));
       router.refresh();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Login failed");
+      setError(reason instanceof Error && reason.name === "TimeoutError" ? "Sign in timed out. Check the service and try again." : reason instanceof Error ? reason.message : "Login failed");
       setLoading(false);
     }
   }
@@ -43,7 +45,7 @@ export function LoginForm({ returnTo }: { returnTo: string }) {
         {error ? <div role="alert" className="mt-4 rounded-lg border border-[#ff7379]/20 bg-[#ff7379]/[.07] p-3 text-sm text-[#ff9ca0]">{error}</div> : null}
         <button disabled={loading} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#c7f36a] px-4 py-3 text-sm font-semibold text-[#10140d] transition hover:bg-[#d3fa82] disabled:cursor-wait disabled:opacity-60">{loading ? <LoaderCircle size={17} className="animate-spin"/> : <ArrowRight size={17}/>} {loading ? "Signing in..." : "Sign in"}</button>
       </form>
-      <p className="mt-5 text-center text-[11px] text-white/25">Credentials are managed through server environment variables.</p>
+      <p className="mt-5 text-center text-[11px] text-white/25">{production ? "Use the individual account provided by your tenant administrator." : "Credentials are managed through server environment variables."}</p>
     </div>
   </div>;
 }

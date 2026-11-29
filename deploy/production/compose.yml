@@ -1,0 +1,171 @@
+name: vigilai-production
+
+x-runtime: &runtime
+  restart: unless-stopped
+  init: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vigilai
+      POSTGRES_USER: vigilai_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/database_password
+    secrets: [database_password]
+    volumes: [database:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U vigilai_admin -d vigilai"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1g
+    cpus: 1.5
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
+
+  migrate:
+    build: ../../packages/vigilai-server
+    image: vigilai-server:${VIGILAI_RELEASE:-local}
+    command: [python, -m, app.manage, migrate]
+    environment: &server-environment
+      VIGILAI_MODE: production
+      VIGILAI_DATABASE_URL: postgresql+psycopg://vigilai_admin@postgres/vigilai
+      VIGILAI_DATABASE_PASSWORD_FILE: /run/secrets/database_password
+      VIGILAI_APP_PASSWORD_FILE: /run/secrets/application_password
+      VIGILAI_PUBLIC_ORIGIN: https://${VIGILAI_DOMAIN:?Set VIGILAI_DOMAIN}
+      VIGILAI_EGRESS_PROXY: http://egress:3128
+      VIGILAI_ALLOWED_AGENT_HOSTS: ${VIGILAI_ALLOWED_AGENT_HOSTS:?Set approved agent hosts}
+      VIGILAI_PENTEST_LEASE_TIMEOUT_SECONDS: "1800"
+    secrets: [database_password, application_password]
+    networks: [data]
+    depends_on:
+      postgres: {condition: service_healthy}
+    profiles: [ops]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  server:
+    <<: *runtime
+    build: ../../packages/vigilai-server
+    image: vigilai-server:${VIGILAI_RELEASE:-local}
+    environment:
+      <<: *server-environment
+      VIGILAI_DATABASE_URL: postgresql+psycopg://vigilai_app@postgres/vigilai
+      VIGILAI_DATABASE_PASSWORD_FILE: /run/secrets/application_password
+      VIGILAI_APP_PASSWORD_FILE: ""
+    command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, "8000", --no-proxy-headers]
+    secrets: [application_password]
+    networks: [data, control]
+    depends_on:
+      postgres: {condition: service_healthy}
+      egress: {condition: service_started}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 768m
+    cpus: 1.5
+
+  console:
+    <<: *runtime
+    build: ../../packages/vigilai-console
+    image: vigilai-console:${VIGILAI_RELEASE:-local}
+    environment:
+      VIGILAI_MODE: production
+      VIGILAI_API_URL: http://server:8000
+      VIGILAI_PUBLIC_ORIGIN: https://${VIGILAI_DOMAIN}
+      VIGILAI_COOKIE_SECURE: "true"
+    networks: [control, web]
+    depends_on:
+      server: {condition: service_healthy}
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    mem_limit: 512m
+    cpus: 1
+
+  worker:
+    <<: *runtime
+    build: ../../packages/vigilai-redteam
+    image: vigilai-worker:${VIGILAI_RELEASE:-local}
+    command: [watch, --server, http://server:8000]
+    environment:
+      VIGILAI_MODE: production
+      VIGILAI_API_TOKEN_FILE: /run/secrets/worker_token
+      VIGILAI_EGRESS_PROXY: http://egress:3128
+      VIGILAI_ALLOWED_AGENT_HOSTS: ${VIGILAI_ALLOWED_AGENT_HOSTS}
+      VIGILAI_PENTEST_TIMEOUT_SECONDS: "180"
+    secrets: [worker_token]
+    networks: [control]
+    depends_on:
+      server: {condition: service_healthy}
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 384m
+    cpus: 1
+
+  egress:
+    <<: *runtime
+    build: ./egress
+    image: vigilai-egress:${VIGILAI_RELEASE:-local}
+    volumes:
+      - ${VIGILAI_STATE_DIR:?Set absolute state directory}/allowed-agents.txt:/etc/squid/allowed-agents.txt:ro
+    networks: [control, outbound]
+    read_only: true
+    tmpfs: [/run, /var/log/squid, /var/spool/squid, /tmp]
+    user: "proxy"
+    mem_limit: 256m
+    cpus: 0.5
+
+  gateway:
+    <<: *runtime
+    image: caddy:2-alpine
+    environment:
+      VIGILAI_DOMAIN: ${VIGILAI_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy-config:/config
+    ports: ["80:80", "443:443"]
+    networks: [web, outbound]
+    depends_on: [console]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 256m
+    cpus: 0.5
+
+networks:
+  data: {internal: true}
+  control: {internal: true}
+  web: {internal: true}
+  outbound: {}
+
+volumes:
+  database: {}
+  certificates: {}
+  caddy-config: {}
+
+secrets:
+  database_password:
+    file: ${VIGILAI_STATE_DIR}/database-password
+  application_password:
+    file: ${VIGILAI_STATE_DIR}/application-password
+  worker_token:
+    file: ${VIGILAI_WORKER_TOKEN_FILE:-${VIGILAI_STATE_DIR}/worker-token}

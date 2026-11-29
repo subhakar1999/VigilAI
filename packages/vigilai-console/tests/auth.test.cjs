@@ -28,3 +28,12 @@ test("missing configuration fails closed", async () => {
   await assert.rejects(auth.verifyCredentials("admin", "vigilai2026!"));
   assert.equal(await auth.verifySessionToken("anything"), false);
 });
+
+test("production rejects shared credentials and requires HTTPS settings", async () => {
+  const insecure = loadAuth({ VIGILAI_MODE: "production" });
+  assert.throws(() => insecure.isProductionMode());
+  const secure = loadAuth({ VIGILAI_MODE: "production", VIGILAI_PUBLIC_ORIGIN: "https://app.example.com", VIGILAI_COOKIE_SECURE: "true", VIGILAI_ADMIN_USERNAME: "legacy", VIGILAI_ADMIN_PASSWORD: "legacy-password", VIGILAI_AUTH_SECRET: "a".repeat(32) });
+  await assert.rejects(secure.verifyCredentials("legacy", "legacy-password"));
+  await assert.rejects(secure.createSessionToken("legacy"));
+  assert.equal(secure.sessionCookieOptions().secure, true);
+});

@@ -10,6 +10,31 @@ permissions:
   security-events: write
 
 jobs:
+  azure-infrastructure:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.16.4"
+      - name: Check formatting and initialize providers without a backend
+        run: |
+          terraform -chdir=deploy/azure fmt -check -recursive
+          terraform -chdir=deploy/azure init -backend=false -input=false -lockfile=readonly
+      - name: Validate schema and mock security plans without Azure credentials
+        run: |
+          terraform -chdir=deploy/azure validate
+          terraform -chdir=deploy/azure test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate bootstrap YAML and Bash syntax without installing Docker
+        run: |
+          python -m pip install PyYAML==6.0.3
+          python tests/check-azure-bootstrap.py
+
   test-and-scan:
     runs-on: ubuntu-latest
     steps:
@@ -23,8 +48,10 @@ jobs:
           pip install -e "packages/vigilai-scanner"
           pip install -e "packages/vigilai-server[test]"
           pip install -e "packages/vigilai-redteam[test]"
+          pip install -e "packages/vigilai-test-agents[test]"
+          pip install -r examples/real_ai/requirements.txt
       - name: Run Python tests
-        run: pytest packages/vigilai-scanner/tests packages/vigilai-server/tests packages/vigilai-redteam/tests
+        run: pytest
       - name: Scan repository
         run: vigilai scan . --output results.sarif --fail-on-gate
       - uses: github/codeql-action/upload-sarif@v3
@@ -46,5 +73,41 @@ jobs:
           cache-dependency-path: packages/vigilai-console/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: node --test tests/*.test.cjs
       - run: npm run build
+
+  windows-launchers:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify isolated startup and shutdown
+        shell: powershell
+        run: |
+          ./tests/start-local.test.ps1
+          ./tests/stop-local.test.ps1
+          ./tests/start-production.test.ps1
+
+  production-boundaries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Exercise isolated production containers and backup restore
+        run: python tests/production-containers.py
+      - name: Verify production HTTPS browser boundaries
+        env:
+          VIGILAI_CHROME_PATH: /usr/bin/google-chrome
+        run: node tests/browser-production.cjs
+      - name: Stop the isolated verification services
+        if: always()
+        run: |
+          if [ -f .verification-production-containers/.env ]; then
+            docker compose -p vigilai-production-verification --env-file .verification-production-containers/.env -f deploy/production/compose.yml -f .verification-production-containers/override.yml stop
+          fi
 

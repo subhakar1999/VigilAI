@@ -8,6 +8,106 @@ Update this file in the same change set whenever a tracked file is added, remove
 
 Change types: `ADDED`, `MODIFIED`, `REMOVED`, and `RENAMED`.
 
+## 2026-11-30 — Repository publication preparation
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| MODIFIED | `.env.example`, `docker-compose.yml`, `scripts/start-local.ps1`, worker and API endpoint policy defaults, `packages/vigilai-server/tests/conftest.py` | Keep shared evaluation defaults portable by excluding a workstation-specific Azure agent URL from the published files. |
+| MODIFIED | `PROGRESS.md`, `FILE_CHANGES.md` | Record publication preparation and validation results. |
+
+## 2026-11-21 — Python image installation reliability
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| MODIFIED | `packages/vigilai-redteam/Dockerfile`, `packages/vigilai-server/Dockerfile` | Pin pip 26.3, tolerate slower HTTPS requests, require binary dependency wheels and verify installed dependency consistency. |
+| MODIFIED | `README.md` | Explain clean rebuild commands and distinguish matching Pydantic/core constraints from wheel/index/network failures. |
+| MODIFIED | `PROGRESS.md`, `FILE_CHANGES.md` | Record reproduction, build/test evidence and unchanged application constraints; verification images are isolated from running services. |
+
+## 2026-11-16 — Azure trial infrastructure and deployment guide
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| ADDED | `deploy/azure/versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`, `.terraform.lock.hcl` | Reviewed AzureRM provider selection, validated inputs and single-VM/network/DNS deployment. |
+| ADDED | `deploy/azure/cloud-init.yaml.tftpl`, `terraform.tfvars.example` | Secret-free Docker host preparation and shareable configuration example. |
+| ADDED | `deploy/azure/README.md` | Central India trial costs/quota, Terraform/SSH/app deployment, verification, backup and lifecycle commands. |
+| ADDED | `deploy/azure/tests/security.tftest.hcl`, `tests/ssh_fixture.pub` | Mocked security plan/negative-input tests and a public-only disposable RSA fixture. |
+| ADDED | `tests/check-azure-bootstrap.py` | Validate cloud-init YAML and embedded Bash without installation or Azure access. |
+| MODIFIED | `.github/workflows/vigilai-scan.yml` | Run provider/schema/mock and bootstrap syntax checks without cloud credentials. |
+| MODIFIED | `.gitignore` | Exclude local Terraform provider/state/plan/private-input artifacts while retaining shared lockfiles/examples. |
+| MODIFIED | `README.md`, `PRODUCTION.md`, `System-design.md`, `repo-layout.md` | Link Azure setup and describe its topology, persistence and verification scope. |
+| MODIFIED | `PROGRESS.md`, `FILE_CHANGES.md` | Record implementation and validation; no Azure resources deployed. |
+
+## 2026-11-11 — Contributor README and local-file exclusions
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| MODIFIED | `README.md` | Explain the product, first run/assessment, development setup, tests, troubleshooting and production path for new contributors. |
+| MODIFIED | `.gitignore` | Cover private production/env state and generated local artifacts while retaining shared templates, lockfiles, source and docs. |
+| MODIFIED | `PROGRESS.md`, `FILE_CHANGES.md` | Record documentation and ignore-rule scope and verification; no deletion or index changes. |
+
+## 2026-11-11 — Production CMD startup launcher
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| ADDED | `Start-Production.cmd`, `scripts/start-production.ps1` | Start a configured Linux production deployment over SSH from Windows, preserving host verification and safe path handling. |
+| ADDED | `tests/start-production.test.ps1` | Verify mocked SSH parameters, path quoting, help and CMD forwarding without contacting a host. |
+| MODIFIED | `scripts/production.py`, `tests/test_production_commands.py` | Add checked startup ordering and worker credential validation, including rotated key paths, with regression checks. |
+| MODIFIED | `.github/workflows/vigilai-scan.yml`, `PRODUCTION.md`, `README.md`, `repo-layout.md`, `PROGRESS.md`, `FILE_CHANGES.md` | Include CI verification and explain commands, prerequisites and scope. |
+
+## 2026-11-11 — Separate production deployment
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| ADDED | `PRODUCTION.md`, `scripts/production.py`, `deploy/production/compose.yml`, `deploy/production/Caddyfile`, `deploy/production/.env.example`, `deploy/production/egress/Dockerfile`, `deploy/production/egress/squid.conf` | Isolated Linux production deployment, secrets, HTTPS, PostgreSQL, egress policy and complete operating commands. |
+| ADDED | Server `app/config.py`, `identity.py`, `manage.py`, `middleware.py`, `migrations.py` | Fail-closed mode configuration, persistent identities/RBAC/credentials, host administration, request bounds and migrations/DB policies. |
+| MODIFIED | Server `app/auth.py`, `database.py`, `models.py`, `main.py`, `schemas.py`, `endpoint_policy.py`, `endpoint_discovery.py`, `pyproject.toml` | Tenant-scoped authentication/persistence, PostgreSQL role support, readiness, audit, restricted endpoint traffic and fenced jobs. |
+| ADDED | `packages/vigilai-server/tests/test_production.py`, `tests/test_production_commands.py` | Real tenant/role/credential/network/body/migration and operating-command regression tests. |
+| ADDED | Console `src/app/settings/page.tsx`, `src/components/AccessSettings.tsx`, `src/lib/navigation.ts`, `tests/navigation.test.cjs` | Production account/key/password UI and safe post-login navigation. |
+| MODIFIED | Console `src/lib/auth.ts`, `api.ts`, `src/app/api/auth/login/route.ts`, `logout/route.ts`, `src/app/api/control/[...path]/route.ts`, `src/app/layout.tsx`, `src/app/login/page.tsx`, `src/components/LoginForm.tsx`, `ConsoleShell.tsx`, `src/app/page.tsx`, `tests/auth.test.cjs` | Individual production sessions, deadlines, secure cookies, runtime mode-aware UI and shared-login rejection; preserve evaluation. |
+| MODIFIED | Worker `redteam/harness.py`, `daemon.py`, `tests/test_harness.py` | Key-file support, bounded/proxied probe execution, fenced callbacks and queue recovery. |
+| ADDED | Scanner `vigilai/paths.py`, `tests/test_paths.py` | Prune local environments, production secrets and verification output before traversing. |
+| MODIFIED | Scanner `vigilai/ast_visitor.py`, `cli.py`, `model_scanner.py`, `mcp_auditor.py`, `emitters/aibom.py` | Consistent traversal and aggregate archive inspection limits. |
+| ADDED | Server/worker `requirements.lock` | Constrain verified Linux runtime dependency versions. |
+| MODIFIED | Server/worker/console `Dockerfile`, root `docker-compose.yml`, `pyproject.toml` | PostgreSQL/non-root production images, explicit evaluation mode and command test collection. |
+| ADDED | `tests/production-containers.py`, `tests/browser-production.cjs` | Verify PostgreSQL/RLS/egress/restore and HTTPS browser identities, roles, keys and login timeout. |
+| MODIFIED | `.github/workflows/vigilai-scan.yml`, `.gitignore`, `.env.example`, `README.md`, `System-design.md`, `repo-layout.md`, `REPOSITORY_REVIEW.md`, `PROGRESS.md`, `FILE_CHANGES.md` | Production CI, ignored private state and accurate two-mode instructions/status. |
+| ADDED | Ignored verification files and separate Docker test resources | Isolated databases, test credentials/certificates and reports; test volumes retained, existing evaluation records preserved. |
+
+## 2026-11-11 — Local development ignore rules
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| MODIFIED | `.gitignore` | Ignore local environment variants, caches, build output, database sidecars, logs/reports, editor/tool metadata and OS files while retaining shareable examples and configuration. |
+| MODIFIED | `PROGRESS.md`, `FILE_CHANGES.md` | Record the ignore-rule scope and verification; no files were deleted or untracked. |
+
+## 2026-11-10 — Product features and guided app onboarding
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| ADDED | `packages/vigilai-console/src/components/LandingOnboardingGuide.tsx` | Explain preparation, registration, checks and fixes through three selectable onboarding paths and four interactive steps. |
+| MODIFIED | `packages/vigilai-console/src/app/page.tsx`, `packages/vigilai-console/src/app/landing.module.css` | Build a customer-focused feature/use-case story, contrasting responsive sections, result explanations and expandable developer setup; remove superseded CSS. |
+| MODIFIED | `packages/vigilai-console/src/components/LandingHeroInteractive.tsx` | Use plain-language evidence and show technical traces only on request. |
+| MODIFIED | `tests/browser-landing.cjs` | Verify all onboarding paths/steps, responsive content and absence of submissions during the product tour. |
+| MODIFIED | `README.md`, `System-design.md`, `repo-layout.md`, `PROGRESS.md`, `FILE_CHANGES.md` | Document the end-user landing flow, guide behavior, verification and file changes. |
+| MODIFIED | Local verification runtime (temporary) | Run and stop an isolated console/Chrome and refresh ignored screenshots; no app registrations or scans were created. |
+
+## 2026-11-10 — Repository review and landing page
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| MODIFIED | `packages/vigilai-console/src/app/page.tsx`, `src/components/LandingHeroInteractive.tsx` (under the console) | Replace the long promotional page with a responsive landing page, illustrative evidence/fix preview and working setup commands. |
+| ADDED | `packages/vigilai-console/src/app/landing.module.css` | Scope landing typography, layout, responsive rules and keyboard focus styles. |
+| REMOVED | `packages/vigilai-console/src/components/LandingArchitecture.tsx`, `LandingBeyondOwasp.tsx`, `LandingComparison.tsx`, `LandingOwaspMatrix.tsx`, `LandingTestLab.tsx` (same directory) | Remove five replaced components with no remaining references. |
+| MODIFIED | `packages/vigilai-console/src/app/globals.css` | Remove obsolete global landing styles. |
+| ADDED | `packages/vigilai-console/src/lib/integrations.ts`, `packages/vigilai-console/tests/integrations.test.cjs` | Generate supported source-scan configurations and test option compatibility, branch quoting and truthful webhook payloads. |
+| MODIFIED | `packages/vigilai-console/src/components/CicdWebhookGenerator.tsx`, `src/app/integrations/page.tsx`, `src/components/ConsoleShell.tsx` (under the console) | Replace unsupported controls, update descriptions and remove the hardcoded online claim. |
+| ADDED | `packages/vigilai-server/tests/test_auth.py` | Verify the real API token boundary independently of business-logic overrides. |
+| ADDED | `tests/browser-landing.cjs` | Automate desktop/mobile interactions, clipboard behavior, disclosures and route protection without Docker or credentials. |
+| MODIFIED | `.github/workflows/vigilai-scan.yml`, `.gitignore` | Expand CI coverage, retain project documents and ignore generated verification artifacts. |
+| ADDED | `REPOSITORY_REVIEW.md` | Record the review scope, verified fixes and remaining product/deployment gaps. |
+| MODIFIED | `README.md`, `repo-layout.md`, `PROGRESS.md`, `FILE_CHANGES.md` | Explain the refreshed landing page, tests, limits and file changes. |
+| MODIFIED | Local verification runtime (temporary) | Start and stop an isolated console/Chrome; generate ignored screenshots and test artifacts without changing workload data. |
+
 ## 2026-11-09 — Browser polling verification
 
 | Change | Path | Purpose |

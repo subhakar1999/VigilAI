@@ -84,6 +84,7 @@ class ScanSubmission(BaseModel):
 
 
 class PentestCallback(BaseModel):
+    lease_token: str | None = None
     workload_id: str
     request_id: str | None = None
     worker_id: str | None = Field(default=None, max_length=200)
@@ -273,6 +274,7 @@ class PentestTrigger(BaseModel):
 
 
 class PentestLease(BaseModel):
+    lease_token: str | None = None
     request_id: str
     workload_id: str
     workload_name: str
@@ -281,6 +283,7 @@ class PentestLease(BaseModel):
 
 
 class PentestFailure(BaseModel):
+    lease_token: str | None = None
     worker_id: str = Field(min_length=1, max_length=200)
     error: str = Field(min_length=1, max_length=4000)
 

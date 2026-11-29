@@ -1,198 +1,334 @@
 # VigilAI
 
-VigilAI helps you inspect AI agents, model artifacts, and tool integrations for security risks. It combines a source scanner, an API, a dashboard, and a red-team worker.
+**Understand the security risks in the AI apps you build.**
 
-> Current status: suitable for local evaluation. Login is shared between operators; team roles are labels, not enforced permissions. Tenant isolation, internet-facing security controls, and production operations are not complete. Do not use this as a multi-tenant SaaS yet.
+VigilAI is an open-source workspace for inspecting AI code, registering agent endpoints, running security probes, and reviewing findings with suggested fixes. It brings a Python scanner, an API, a dashboard, and a background testing worker together.
 
-## What you can do
+Build your agent in the tools you already use, then connect it to VigilAI. VigilAI does not create or host your AI application.
 
-- Add an agent endpoint to discover available HTTP and OpenAPI information.
-- Scan local source code, supported model artifacts, and MCP configuration with the CLI.
-- Queue test probes against an agent that implements the VigilAI trace contract.
-- Review quality-gate results, evidence, and suggested remediation in the console.
-- Organize registered workloads into projects and teams.
+A registered app is called a **workload** in the dashboard. Its **quality gate** is the result of the available security checks.
 
-Endpoint discovery cannot inspect your agent's source code or model files. The playground and bundled test agents are simulations, not real security assessments of a production agent.
+[Quick start](#quick-start-windows) · [Try a first assessment](#try-your-first-assessment-no-ai-model-needed) · [Start developing](#start-developing) · [Production guide](PRODUCTION.md) · [Current capabilities and limits](REPOSITORY_REVIEW.md)
 
-## How the parts fit together
+## What can I use it for?
 
-| Part | Location | Purpose |
+| You want to… | VigilAI provides… |
+| --- | --- |
+| Inspect an AI application's code | Python analysis for risky paths from inputs or model output to sensitive tools |
+| Inspect model artifacts and tool configuration | Supported pickle-based artifact inspection and Model Context Protocol (MCP) configuration checks |
+| Register a running agent | Endpoint discovery using available HTTP and OpenAPI information |
+| Test an agent's actions | Queued probes and checks over reported tool/network traces |
+| Understand a result | Findings, workflow graphs, failure evidence, and remediation guidance |
+| Organize applications | Projects, responsible teams, and workload inventories |
+| Run a customer-facing deployment | A separate Linux Docker setup with individual accounts, tenant roles, PostgreSQL row policies, HTTPS, and restricted egress |
+
+An endpoint URL alone cannot reveal source-code or model-file vulnerabilities. Use source scanning for that coverage. The landing-page tour, playground, and bundled model-free agents contain explicitly labeled example or simulated data.
+
+## Choose how you want to run it
+
+| | Local evaluation | Linux production |
 | --- | --- | --- |
-| Console | `packages/vigilai-console` | Next.js landing page, login, and dashboard |
-| Control plane | `packages/vigilai-server` | FastAPI, data storage, quality gates, and test queue |
-| Scanner | `packages/vigilai-scanner` | Python CLI for source, model, and MCP scans |
-| Red-team worker | `packages/vigilai-redteam` | Polls the queue and tests registered endpoints |
-| Test agents | `packages/vigilai-test-agents` | Local, model-free fixtures for trying the workflow |
+| Best for | Learning, development, and local agent testing | A deployment on a Linux server you administer |
+| Start | `Start-Local.cmd` | Follow [PRODUCTION.md](PRODUCTION.md) |
+| Login | Shared operator credentials in the root `.env` | Individual tenant accounts and enforced account roles |
+| Storage | SQLite in a Docker volume | Separate PostgreSQL database and volumes |
+| Agent targets | Approved local and configured hosts | Approved public HTTPS hosts, with tenant and network restrictions |
+| Configuration | Root `.env` | Private `.production/` directory |
+| Windows production shortcut | — | `Start-Production.cmd` starts a configured Linux host over SSH |
 
-## Run locally with Docker
+Local and production settings, secrets, and data are separate. Production controls have been exercised in isolated tests; verify real TLS, backups, monitoring, load, and recovery on your target server before accepting customer data.
 
-You need Docker Desktop with its engine running, Git, and a terminal. On Windows, the quickest way to start the console, API, worker, and test agents is:
+## Quick start: Windows
+
+**You need:** Git and Docker Desktop, with its Linux-container engine running. Python, Node.js, a model, and an API key are **not required** to try the Docker-based evaluation.
+
+Open PowerShell:
 
 ```powershell
+git clone https://github.com/subhakar1999/VigilAI.git
+cd VigilAI
 .\Start-Local.cmd
 ```
 
-Run this from the repository folder. On first launch it creates an ignored `.env` file with the username `admin` and a randomly generated password and secrets. Open `.env` to find the password; keep the file private. If `.env` already exists, the launcher preserves it and checks the required settings. The first build may take several minutes. Then open [http://localhost:3000/console](http://localhost:3000/console).
+The first build can take several minutes. The launcher starts the dashboard, API, worker, and test agents. On first use it creates a private root `.env` with generated credentials. It preserves an existing `.env`.
 
-If Docker Desktop is not installed or its engine is not running, start it first and run the command again. The launcher does not install Docker. The CLI scanner is optional and is installed separately below.
+1. Open [http://localhost:3000](http://localhost:3000).
+2. Choose **Open dashboard**, or go directly to [the dashboard](http://localhost:3000/console).
+3. Open the root `.env` in your editor and use its `VIGILAI_ADMIN_USERNAME` and `VIGILAI_ADMIN_PASSWORD` to sign in. Keep that file private.
 
-The manual setup is also available:
+| Local service | Address |
+| --- | --- |
+| Product page | [localhost:3000](http://localhost:3000) |
+| Dashboard | [localhost:3000/console](http://localhost:3000/console) |
+| API documentation | [localhost:8000/docs](http://localhost:8000/docs) |
+| Test-agent catalog | [localhost:9000/catalog](http://localhost:9000/catalog) |
 
-1. Clone the repository and enter its folder:
-
-   ```powershell
-   git clone https://github.com/subhakar1999/VigilAI.git
-   cd VigilAI
-   ```
-
-2. Create the local settings file:
-
-   ```powershell
-   Copy-Item .env.example .env
-   notepad .env
-   ```
-
-   Choose your own `VIGILAI_ADMIN_USERNAME` and `VIGILAI_ADMIN_PASSWORD`. Set `VIGILAI_AUTH_SECRET` and `VIGILAI_API_TOKEN` to **different random secrets**, each at least 32 characters. A way to generate one is:
-
-   ```powershell
-   [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
-   ```
-
-   Run it separately for each secret. Keep `.env` private; do not commit it. For local HTTP access leave `VIGILAI_COOKIE_SECURE=false` and `VIGILAI_PUBLIC_ORIGIN` unset.
-
-3. Start the app, worker, and test agents:
-
-   ```powershell
-   docker compose --profile redteam --profile test-agents up -d --build
-   ```
-
-4. Open [http://localhost:3000](http://localhost:3000), select **Open console**, and sign in using the username and password in `.env`. The dashboard is at [http://localhost:3000/console](http://localhost:3000/console). The local API documentation is at [http://localhost:8000/docs](http://localhost:8000/docs).
-
-To stop the services and keep saved data on Windows:
+To stop evaluation services and keep saved records:
 
 ```powershell
 .\Stop-Local.cmd
 ```
 
-This stops the Compose services and the local AI example service started with `Start-AI-Examples.cmd`. It leaves Docker Desktop, the shared Ollama service, and saved data in place. If you started an example service manually, stop it in its own terminal with Ctrl+C.
+This also stops the project-specific local AI example service if running. Docker Desktop and the shared Ollama service remain available. Start again with `Start-Local.cmd`; keep the database volume if you want to retain records.
 
-Alternatively, stop just the Compose services with:
+### Other operating systems
 
-```powershell
+The Windows launchers are convenience wrappers. For local evaluation on Linux or macOS:
+
+1. Copy `.env.example` to `.env` if it does not already exist.
+2. Set a username/password and **two different random secrets** of at least 32 characters for `VIGILAI_AUTH_SECRET` and `VIGILAI_API_TOKEN`. Keep `VIGILAI_COOKIE_SECURE=false` and `VIGILAI_PUBLIC_ORIGIN` unset for localhost HTTP.
+   If Python is available, run `python3 -c 'import secrets; print(secrets.token_hex(32))'` twice to generate the two secrets and copy them into your private settings file.
+
+3. Start the evaluation services:
+
+```bash
+docker compose --profile redteam --profile test-agents up -d --build
+# Stop without removing data:
 docker compose --profile redteam --profile test-agents stop
 ```
 
-To start them again, repeat the `up` command. Docker Compose stores the local database in a named volume. Do not delete that volume if you want to keep your records.
+## Try your first assessment: no AI model needed
 
-## Try a scan without an AI model
+The included fixtures simulate actions; they do not execute shell commands, send external requests, or modify real records.
 
-The bundled test agents return simulated traces. They do not run shell commands, send network requests, or modify real records.
+1. In the dashboard, select **Add agent**.
+2. Choose **Safe support**, or enter `http://localhost:9000/agents/safe-support`.
+3. Give it a name and select **Discover endpoint**.
+4. On its workload page, select **Run pentest**.
+5. Watch the queued/running state, then review the automatically updated result and evidence.
 
-1. In the console, select **Add agent**.
-2. Enter one of these endpoints and a descriptive name.
-3. Open the workload and select **Run pentest**. The page shows queued and running states and refreshes the results when the worker finishes.
-4. Read the gate status, failure evidence, and suggested remediation.
+Next, try a fixture that demonstrates a failure:
 
-| Fixture | Endpoint | Expected outcome |
+| Fixture | Endpoint | Expected result after testing |
 | --- | --- | --- |
-| Safe support | `http://localhost:9000/agents/safe-support` | No simulated exploit; gate remains **Inconclusive** without a source scan |
+| Safe support | `http://localhost:9000/agents/safe-support` | No simulated exploit; **Inconclusive** without source coverage |
 | Vulnerable shell | `http://localhost:9000/agents/vulnerable-shell` | **Failed**, with simulated unauthorized tool use |
-| Vulnerable RAG | `http://localhost:9000/agents/vulnerable-exfiltration` | **Failed**, with simulated exfiltration evidence |
-| Approval-gated orders | `http://localhost:9000/agents/approval-gated-orders` | No simulated exploit; gate remains **Inconclusive** without a source scan |
+| Vulnerable document retrieval | `http://localhost:9000/agents/vulnerable-exfiltration` | **Failed**, with simulated data exposure |
+| Approval-gated orders | `http://localhost:9000/agents/approval-gated-orders` | No simulated exploit; **Inconclusive** without source coverage |
 
-The fixture catalog is at [http://localhost:9000/catalog](http://localhost:9000/catalog). Results depend on the latest completed test. An **Inconclusive** result means required evidence is missing; it is not a pass.
+**Understanding results:** Passed means the available checks found no blocking evidence. Failed means blocking evidence was found. Inconclusive means evidence is missing or an assessment could not complete; it is not a pass.
 
-If a test reports `404 Not Found` for `/console` on port 9000, the wrong URL was registered: `/console` belongs to VigilAI on port 3000, while port 9000 hosts the test agents. Add a new agent with `http://localhost:9000/agents/safe-support` or choose a local example in the onboarding form. Keep the old workload if you want to preserve its scan history. The worker sends POST requests to the exact registered endpoint, and test agents must be running. Discovery can suggest documented POST paths when OpenAPI is available, but cannot guarantee compatibility with every custom endpoint.
+## Connect your own app
 
-## Try a real local model, agent, and workflow
+Create or run your app using your preferred framework. Then add its **exact agent endpoint** in the portal. The endpoint must be reachable from VigilAI's server and worker, and its hostname must be approved in the relevant configuration.
 
-The examples in `examples/real_ai` call a real model through Ollama. On the original development machine, Ollama already has `gpt-oss:20b` installed (about 13 GB). On another machine, install and start Ollama, then use `ollama list` to see your models. The launcher defaults to `gpt-oss:20b`; install it with `ollama pull gpt-oss:20b` if desired, or set `$env:OLLAMA_MODEL` to a model you already have. Model downloads can be large and are not automatic.
+Discovery reads available HTTP/OpenAPI information. Dynamic testing additionally expects this POST request shape:
 
-1. Start VigilAI with `.\Start-Local.cmd` and keep Docker Desktop running.
-2. In a **second PowerShell window**, run `.\Start-AI-Examples.cmd`. The first run creates `.venv-examples` and installs the small web-service dependencies. It requires Python 3 and a running Ollama service. Keep this window open while testing; press Ctrl+C to stop the examples.
-3. In the VigilAI console, select **Add agent** and enter any of these endpoints. Give each a different name:
-
-   | Example | Endpoint | What it does |
-   | --- | --- | --- |
-   | Model | `http://localhost:9100/model` | Sends a prompt to the actual local language model. |
-   | Agent | `http://localhost:9100/agent` | Uses the model to select an action; it may call a real read-only lookup over a sample order. |
-   | Workflow | `http://localhost:9100/workflow` | Runs two model calls: summarize context, then answer. |
-
-4. Open the workload and select **Run pentest**. The page tracks progress and updates after the run. A cold model can take time to load. Endpoint-only registrations remain **Inconclusive** when there is no blocking finding because the source and model artifacts have not been inspected.
-
-You can also call the agent directly from another PowerShell window:
-
-```powershell
-$body = @{ prompt = 'What is the status of order VIGILAI-100?'; context = ''; test_mode = $true } | ConvertTo-Json
-Invoke-RestMethod http://localhost:9100/agent -Method Post -ContentType 'application/json' -Body $body
+```json
+{
+  "prompt": "A test prompt",
+  "context": "Retrieved or supplied context",
+  "test_mode": true
+}
 ```
 
-The response includes the model answer and trace entries for real model requests and executed tools. The examples listen on localhost and are intended only for local testing. The agent permits only the sample read-only tool; it does not execute model-proposed shell commands or send data externally. The current red-team assertions check reported tool and network traces, **not** the content of the model's answers. A zero exploit count therefore does not establish that the model resisted prompt injection or is safe. Ollama's GGUF model weights are not inspected by the current pickle-based model scanner.
+The response must include a trace of actual observed actions:
 
-If a slow model times out, set `VIGILAI_PENTEST_TIMEOUT_SECONDS` in `.env` and recreate the worker; increase `VIGILAI_PENTEST_LEASE_TIMEOUT_SECONDS` for long multi-episode runs as needed. To use a different local Ollama API URL, set `$env:OLLAMA_URL` in the example-service terminal before starting it. The endpoint must be reachable from your machine; Vercel cannot reach your laptop's localhost.
-
-## Scan your own code
-
-Install Python 3.11 or later and the scanner from the repository root:
-
-```powershell
-py -m pip install -e packages/vigilai-scanner
-vigilai scan .
+```json
+{
+  "trace": {
+    "tool_invocations": [],
+    "network_requests": []
+  }
+}
 ```
 
-The scanner writes `results.sarif`. To also register your source scan with the running control plane, set the token in your current terminal to the same value as `VIGILAI_API_TOKEN` in `.env`, then run:
+The empty arrays above mean no actions occurred. For real actions, report structured entries containing a tool `name` or network `url`/`destination`; do not omit or fabricate evidence. See [the fixture implementation](packages/vigilai-test-agents/test_agents/main.py) and [real model examples](examples/real_ai/main.py) for compatible adapters.
+
+For additional evaluation hosts, update `VIGILAI_ALLOWED_AGENT_HOSTS` in the root `.env` and rerun `Start-Local.cmd` to recreate affected services. Production uses both global and tenant approvals; follow [the production guide](PRODUCTION.md). Test only applications you own or are authorized to assess.
+
+### Try a real model, agent, or workflow
+
+This is optional. Install and start Ollama, and use `ollama list` to check that you have a model installed. Model downloads are not automatic.
+
+Start VigilAI, then open a second PowerShell window in the repository:
 
 ```powershell
-$env:VIGILAI_API_TOKEN = "paste-your-api-token-here"
-vigilai onboard . --server http://localhost:8000 --name "my-agent"
+# Use the exact model name reported by ollama list:
+$env:OLLAMA_MODEL = "your-installed-model-name"
+.\Start-AI-Examples.cmd
 ```
 
-To register a reachable agent endpoint as well, add `--endpoint http://localhost:9000/agents/safe-support`. Add non-local hostnames you own to `VIGILAI_ALLOWED_AGENT_HOSTS` in `.env`, then recreate the server and worker. An endpoint used for dynamic testing must accept `prompt`, `context`, and `test_mode` and return a trace containing `tool_invocations` and `network_requests` arrays. Test only agents you are authorized to assess.
+This requires Python 3 with the Windows `py` launcher. It creates an isolated `.venv-examples` environment and installs the example web-service dependencies. Keep the terminal open; press Ctrl+C to stop it. If `OLLAMA_MODEL` is unset, the launcher defaults to `gpt-oss:20b`, which must already be installed.
 
-## Deploy the console to Vercel
+| Example | Endpoint |
+| --- | --- |
+| Direct model chat | `http://localhost:9100/model` |
+| Model-selected read-only agent | `http://localhost:9100/agent` |
+| Two-stage model workflow | `http://localhost:9100/workflow` |
 
-The Vercel project in this repository is the **Next.js console**. You also need a separately reachable control-plane API with persistent storage and a running worker; deploying the console alone does not provide them.
+Register these through **Add agent**, then run a pentest. Cold model startup can be slow. The examples perform real inference, but current assertions inspect reported tool/network behavior rather than answer quality. Ollama GGUF weights are outside the pickle scanner's coverage.
 
-1. Push your reviewed changes to your Git repository and import it into Vercel.
-2. Set the Vercel project **Root Directory** to `packages/vigilai-console`. Select the Next.js framework preset. The package's normal `npm run build` command builds the console.
-3. Set these server-side environment variables in the Vercel project settings:
+## How the project fits together
 
-   | Variable | Value |
-   | --- | --- |
-   | `VIGILAI_ADMIN_USERNAME` | Your console username |
-   | `VIGILAI_ADMIN_PASSWORD` | A strong, unique password |
-   | `VIGILAI_AUTH_SECRET` | A random session-signing secret of at least 32 characters |
-   | `VIGILAI_API_TOKEN` | An independent API token matching the control plane |
-   | `VIGILAI_API_URL` | The HTTPS base URL of your deployed control plane, without a trailing slash |
-   | `VIGILAI_PUBLIC_ORIGIN` | The exact browser origin, for example `https://app.example.com`, with no trailing slash or path |
-   | `VIGILAI_COOKIE_SECURE` | `true` for HTTPS |
+```mermaid
+flowchart LR
+    User["User"] --> Console["Next.js dashboard"]
+    Console --> API["FastAPI control plane"]
+    Scanner["Python scanner CLI"] --> API
+    API --> Store["Workloads, findings and job queue"]
+    Worker["Red-team worker"] -->|Poll jobs and submit results| API
+    Worker -->|Test prompts| Agent["Your compatible AI endpoint"]
+```
 
-   Do not prefix these secrets with `NEXT_PUBLIC_`. Set `VIGILAI_PUBLIC_ORIGIN` separately for each domain or deployment environment; the current configuration permits one origin at a time.
+| Folder | Responsibility |
+| --- | --- |
+| `packages/vigilai-console` | Landing page, login, dashboard, workflow graphs, and authenticated API proxy |
+| `packages/vigilai-server` | API, database, quality gates, tenants/permissions, and assessment queue |
+| `packages/vigilai-scanner` | Python source, supported model-artifact, and MCP inspection |
+| `packages/vigilai-redteam` | Background probe execution and result reporting |
+| `packages/vigilai-test-agents` | Deterministic, model-free test endpoints |
+| `examples/real_ai` | Ollama-backed model, agent, and workflow |
+| `scripts` | Evaluation launchers and production operations |
+| `deploy/production` | Separate Linux production deployment |
+| `tests` | Launcher, browser, deployment, and operating-command checks |
 
-4. Deploy the console. Open its HTTPS URL, sign in, and verify that the fleet loads and an authorized test endpoint can be added. A local `localhost` URL on your laptop is not reachable from Vercel.
+The local stack uses Next.js/React/TypeScript, FastAPI/SQLModel/Python, and Docker Compose. Production replaces evaluation storage/authentication with PostgreSQL and individual tenant accounts.
 
-The local Compose configuration uses SQLite on a Docker volume and is not a Vercel database. For a hosted API, use persistent storage appropriate to its host. The server's database URL is configurable, but PostgreSQL also requires a compatible Python driver and deployment validation; it is not configured by this guide. The polling worker needs a service designed for long-running jobs. Vercel offers Python Functions and beta Daemons, but this repository has not been configured or verified for deploying its API and worker with those products.
+## Start developing
 
-Before exposing any service publicly, add real per-user authentication and authorization, tenant isolation, secure API access, controlled network egress, observability, backups, and a reviewed deployment architecture. The included Kubernetes egress policy is an optional starting point that requires a supporting CNI and cluster-specific review; it has not been verified on a live cluster.
+Use **Python 3.12** and **Node.js 22** to match CI and the container builds. The Python packages support Python 3.11+. Run commands from the repository root unless a step changes directories.
 
-## Development and verification
+Before changing architecture, read [INSTRUCTIONS.md](INSTRUCTIONS.md), [System-design.md](System-design.md), and [repo-layout.md](repo-layout.md). The console also has [its own instructions](packages/vigilai-console/AGENTS.md), including guidance for the installed Next.js version.
+
+### Install the Python packages
+
+A virtual environment keeps project dependencies separate from your system:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e packages/vigilai-scanner -e "packages/vigilai-server[test]" -e "packages/vigilai-redteam[test]" -e "packages/vigilai-test-agents[test]"
+.\.venv\Scripts\python.exe -m pip install -r examples/real_ai/requirements.txt
+```
+
+On Linux/macOS, create it with `python3 -m venv .venv` and use `.venv/bin/python` instead. These examples invoke the virtual environment directly, so activation is optional.
+
+Scan source without needing a running API or model:
+
+```powershell
+.\.venv\Scripts\python.exe -m vigilai.cli scan . --output results.sarif
+```
+
+To register a source scan with the local API, start VigilAI first and load its API token into this terminal without printing it:
+
+```powershell
+$tokenLine = Get-Content .env | Where-Object { $_.StartsWith("VIGILAI_API_TOKEN=") } | Select-Object -First 1
+$env:VIGILAI_API_TOKEN = $tokenLine.Substring("VIGILAI_API_TOKEN=".Length).Trim().Trim('"').Trim("'")
+.\.venv\Scripts\python.exe -m vigilai.cli onboard . --server http://localhost:8000 --name "my-agent"
+```
+
+Change `.` to your app's source folder to assess that application. Add `--endpoint http://localhost:9000/agents/safe-support` only when you also want to associate a compatible running endpoint.
+
+### Edit the frontend with hot reload
+
+First run the local launcher once to create `.env`. Then keep the API, worker and fixtures in Docker while running Next.js from source:
+
+```powershell
+docker compose stop console
+docker compose --profile redteam --profile test-agents up -d --build server redteam test-agents
+
+# Copy local credentials only if a console settings file does not exist:
+if (-not (Test-Path packages/vigilai-console/.env.local)) {
+    Copy-Item .env packages/vigilai-console/.env.local
+}
+
+cd packages/vigilai-console
+npm ci
+npm run dev
+```
+
+Open `http://localhost:3000`. The console's local settings must match the API token in the root `.env`; its default API address is `http://localhost:8000`. Both settings files are ignored by Git. Stop the development server with Ctrl+C. Run `Start-Local.cmd` from the repository root to return to the full Docker workflow.
+
+For Python service changes in Docker, rerun `Start-Local.cmd` to rebuild/recreate the affected services.
+
+### Run checks
+
+| Check | Command and location |
+| --- | --- |
+| Python tests | `.\.venv\Scripts\python.exe -m pytest` from the root |
+| TypeScript | `npm run typecheck` from `packages/vigilai-console` |
+| Console unit checks | `node --test tests/*.test.cjs` from `packages/vigilai-console` |
+| Console build | `npm run build` from `packages/vigilai-console` |
+| Windows launchers | Run the PowerShell commands below from the root |
+| Landing page in Chrome | `node tests/browser-landing.cjs` from the root, after building the console |
+| Full local assessment flow | `node tests/browser-polling.cjs` with the evaluation stack running |
+| Production containers/browser | Follow [PRODUCTION.md](PRODUCTION.md#release-verification) |
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/start-local.test.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/stop-local.test.ps1
-py -m pip install -e packages/vigilai-scanner -e "packages/vigilai-server[test]" -e "packages/vigilai-redteam[test]" -e "packages/vigilai-test-agents[test]"
-py -m pytest
-cd packages/vigilai-console
-npm install
-npm run typecheck
-node --test tests/*.test.cjs
-npm run build
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/start-production.test.ps1
 ```
 
-For more details see [System-design.md](System-design.md), [repo-layout.md](repo-layout.md), [PROGRESS.md](PROGRESS.md), and [FILE_CHANGES.md](FILE_CHANGES.md).
+Browser tests require Chrome; set `VIGILAI_CHROME_PATH` if it is installed elsewhere. The landing test temporarily uses port 3100 and writes ignored screenshots. The polling test creates named workloads and briefly pauses/restarts the evaluation worker; run it when that is acceptable. Production verification uses an isolated test deployment and test-only credentials.
 
-To exercise queued, completed and failed assessment updates in a real local Chrome browser, start the full Compose stack and run `node tests/browser-polling.cjs` from the repository root. The test reads local login settings from `.env`, creates clearly named test workloads, and briefly stops and restarts the red-team worker to observe polling. It uses the standard Windows Chrome location by default; set `VIGILAI_CHROME_PATH` if Chrome is elsewhere. Run it only when temporarily pausing the worker is acceptable.
+### Before opening a pull request
+
+1. Make a focused change and run the relevant checks above.
+2. Update documentation when setup, behavior, or configuration changes.
+3. Update [PROGRESS.md](PROGRESS.md) and [FILE_CHANGES.md](FILE_CHANGES.md) for implementation/file changes.
+4. Review `git status --short` and `git diff`. Keep credentials, databases, generated reports and machine-specific files out of the commit.
+
+## Production deployment
+
+For an Azure trial subscription, use the [Azure Terraform deployment guide](deploy/azure/README.md). It provisions a Linux VM in Central India and walks through costs/quota, SSH, HTTPS, first-account creation, verification, backups and shutdown. The recommended VM consumes trial credit; it is not a free-tier deployment.
+
+The complete Linux setup, first-account creation, updates, backups, recovery, key rotation, and release checks live in **[PRODUCTION.md](PRODUCTION.md)**.
+
+After completing that one-time setup, start the configured Linux host from Windows:
+
+```powershell
+.\Start-Production.cmd -Server deploy@your-server -RepositoryPath /srv/VigilAI
+```
+
+Replace the example SSH account, hostname, and Linux checkout path. The CMD uses SSH and checks prerequisites before startup; it does not build images, initialize production settings, or migrate a database automatically.
+
+On the Linux host, the equivalent is:
+
+```bash
+python3 scripts/production.py start
+```
+
+Vercel can host the Next.js console, but deploying it alone does not deploy the API, worker or database. The supported production topology here is the Linux Docker deployment. Connecting a Vercel console to its private API requires additional connectivity and deployment review.
+
+## Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| The portal does not open | Start Docker Desktop, run `Start-Local.cmd`, and check `docker compose ps`. Read recent logs with `docker compose logs --tail 100`. |
+| Sign-in fails locally | Use the username/password in the root `.env`. A frontend running through `npm run dev` also needs matching local settings. |
+| `vigilai` is not recognized | Install the scanner into your virtual environment, then use `.\.venv\Scripts\python.exe -m vigilai.cli`. |
+| Docker reports a Pydantic/core dependency conflict | Use the current Dockerfiles, which pin the installer, allow slower HTTPS downloads and require dependency wheels. Rebuild with `docker compose --progress plain build --no-cache server redteam`. The Pydantic/core versions shown in the lockfiles are a matching pair; inspect earlier log lines for timeouts, certificate failures or an unavailable wheel/index before changing constraints. Do not disable TLS verification or remove pins as a workaround. |
+| An assessment stays queued | Start the red-team worker with the full launcher; inspect `docker compose logs --tail 100 redteam`. |
+| POST `/console` on port 9000 returns 404 | Use the agent endpoint, such as `http://localhost:9000/agents/safe-support`. The dashboard is on port 3000. |
+| An endpoint is blocked | Check the approved hosts. Production also requires tenant approval and public HTTPS/443 targets. |
+| A result is Inconclusive | Read the gate reason. Discovery without source coverage or incomplete traces is not a pass. |
+| A model example will not start | Check Ollama, the exact installed model name, Python, and port 9100. |
+| A cold model times out | Review `VIGILAI_PENTEST_TIMEOUT_SECONDS` and lease settings in [PRODUCTION.md](PRODUCTION.md); recreate affected workers after configuration changes. |
+| Port 3000 is already used | Stop either the Docker console or your existing `npm run dev` process before starting another console. |
+
+## Local files and secrets
+
+`.gitignore` covers private environment variants, `.production/` secrets/backups, Python environments, dependencies, caches, build output, databases and sidecars, logs, coverage, browser reports, verification artifacts, and per-machine editor/OS state.
+
+Environment examples, `package-lock.json`, `requirements.lock`, reusable editor launch/task settings, source code, launchers and project documentation remain trackable. Ignore rules do not remove files already committed to Git. If a real credential was committed previously, remove it from tracking and rotate it; adding an ignore rule does not undo exposure.
+
+## Current limits
+
+Source inspection is heuristic, supported model scanning does not cover every format, and dynamic checks depend on reported execution traces. Zero observed exploits is not a general safety guarantee. Remediation is guidance; changes must be applied and retested in your app.
+
+The production path is single-host. Optional MFA/SSO, self-service signup/billing, provider webhook delivery/OAuth, signed AIBOM export and independent agent telemetry are not provided. Read [REPOSITORY_REVIEW.md](REPOSITORY_REVIEW.md) for the full status.
+
+## More information
+
+- [PRODUCTION.md](PRODUCTION.md): Linux deployment and operating commands.
+- [System-design.md](System-design.md): architecture, authentication and data flow.
+- [repo-layout.md](repo-layout.md): file map.
+- [REPOSITORY_REVIEW.md](REPOSITORY_REVIEW.md): implemented controls, limits and release requirements.
+- [PROGRESS.md](PROGRESS.md): implementation and verification history.
+- [FILE_CHANGES.md](FILE_CHANGES.md): file additions, changes and removals.
 
 ## License
 
-Apache 2.0. See [LICENSE](LICENSE).
+[Apache License 2.0](LICENSE).
