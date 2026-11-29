@@ -31,6 +31,12 @@ Local evaluation remains available through its original launchers. A separate Li
 
 ## Completed work
 
+### 2026-11-30 — Private local credentials and commented setup template
+
+- Converted `.env.example` to commented instructions for choosing a username and password and generating two distinct secrets. Manual setup now explains which settings to uncomment.
+- Windows first-run setup generates a unique operator username and password in the ignored `.env`. The launcher preserves existing settings on later runs. Removed the workstation-specific Azure agent URL from the shared configuration working copies and kept the reserved `agent.test` hostname in the API test fixture.
+- Expanded ignore rules for local credential stores, key files, and certificates. Verified the template contains no active settings, private sample paths are ignored, and shared templates remain trackable. All 53 Python tests, the isolated Windows launcher test, and the Compose configuration check passed.
+
 ### 2026-11-30 — Prepare repository publication
 
 - Reviewed the pending local commit and working tree for publication to GitHub. The published defaults use the local evaluation hostnames. Configure any additional authorized hostname in the private `.env` on the machine that needs it.

@@ -8,6 +8,16 @@ Update this file in the same change set whenever a tracked file is added, remove
 
 Change types: `ADDED`, `MODIFIED`, `REMOVED`, and `RENAMED`.
 
+## 2026-11-30 — Private local credentials and commented setup template
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| MODIFIED | `.env.example`, `README.md` | Provide commented fields and explain how to set personal credentials in an ignored `.env`. |
+| MODIFIED | `.gitignore` | Exclude local credential stores, key files, certificates, and private environment overrides. |
+| MODIFIED | `scripts/start-local.ps1`, `tests/start-local.test.ps1` | Generate and verify a unique operator username on first local startup while preserving subsequent settings. |
+| MODIFIED | `packages/vigilai-server/tests/conftest.py` | Use a reserved hostname for endpoint fixtures. |
+| MODIFIED | `PROGRESS.md`, `FILE_CHANGES.md` | Record changes and verification. |
+
 ## 2026-11-30 — Repository publication preparation
 
 | Change | Path | Purpose |

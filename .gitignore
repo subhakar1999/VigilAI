@@ -4,7 +4,19 @@
 !.env.example
 !.env.*.example
 .envrc
-.envrc.local
+.envrc.*
+
+# Local credential stores, certificates and private keys
+.aws/
+.azure/
+.ssh/
+.netrc
+_netrc
+.pypirc
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Python virtual environments, bytecode, packaging and caches
 __pycache__/

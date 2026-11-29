@@ -19,6 +19,7 @@ try {
     & $launcher
     if (-not (Test-Path -LiteralPath $environmentFile)) { throw 'First run did not create .env.' }
     $firstRun = Get-Content -LiteralPath $environmentFile -Raw
+    if ($firstRun -cnotmatch '(?m)^VIGILAI_ADMIN_USERNAME=operator-[a-f0-9]{8}$') { throw 'First run did not generate a username.' }
     $matches = [regex]::Matches($firstRun, '(?m)^VIGILAI_(ADMIN_PASSWORD|AUTH_SECRET|API_TOKEN)=([a-f0-9]+)\s*$')
     if ($matches.Count -ne 3) { throw 'First run did not generate all credentials.' }
     $generated = @($matches | ForEach-Object { $_.Groups[2].Value })

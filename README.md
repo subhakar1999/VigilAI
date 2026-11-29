@@ -75,8 +75,8 @@ This also stops the project-specific local AI example service if running. Docker
 
 The Windows launchers are convenience wrappers. For local evaluation on Linux or macOS:
 
-1. Copy `.env.example` to `.env` if it does not already exist.
-2. Set a username/password and **two different random secrets** of at least 32 characters for `VIGILAI_AUTH_SECRET` and `VIGILAI_API_TOKEN`. Keep `VIGILAI_COOKIE_SECURE=false` and `VIGILAI_PUBLIC_ORIGIN` unset for localhost HTTP.
+1. Copy `.env.example` to `.env` if it does not already exist. The example contains only comments.
+2. In `.env`, uncomment and fill in `VIGILAI_ADMIN_USERNAME` and `VIGILAI_ADMIN_PASSWORD` with your own login. Uncomment `VIGILAI_AUTH_SECRET` and `VIGILAI_API_TOKEN` and set **two different random secrets** of at least 32 characters. Leave both optional HTTPS settings commented out for localhost HTTP.
    If Python is available, run `python3 -c 'import secrets; print(secrets.token_hex(32))'` twice to generate the two secrets and copy them into your private settings file.
 
 3. Start the evaluation services:
@@ -310,7 +310,7 @@ Vercel can host the Next.js console, but deploying it alone does not deploy the 
 
 ## Local files and secrets
 
-`.gitignore` covers private environment variants, `.production/` secrets/backups, Python environments, dependencies, caches, build output, databases and sidecars, logs, coverage, browser reports, verification artifacts, and per-machine editor/OS state.
+`.gitignore` covers private environment variants, local credential stores, certificates and key files, `.production/` secrets and backups, Terraform state, Python environments, dependencies, build output, databases, logs, test artifacts, and per-machine editor settings.
 
 Environment examples, `package-lock.json`, `requirements.lock`, reusable editor launch/task settings, source code, launchers and project documentation remain trackable. Ignore rules do not remove files already committed to Git. If a real credential was committed previously, remove it from tracking and rotate it; adding an ignore rule does not undo exposure.
 
