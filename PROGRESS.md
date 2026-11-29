@@ -31,6 +31,13 @@ Local evaluation remains available through its original launchers. A separate Li
 
 ## Completed work
 
+### 2026-11-30 — Public-launch verification
+
+- Inspected hosted CI for `03eaa99`. The console, launcher, Terraform and isolated production jobs passed. The Python job failed during collection and the upload then reported a missing SARIF file. Reproduced failure to import the local `examples` package when the checkout was absent from the Python path.
+- Added the repository root to pytest's import path and changed the workflow to install all packages together with the server runtime constraints. The worker's separate image lock pins Rich 15, which conflicts with the scanner's Rich <15 requirement, so the combined test installation resolves that dependency within the package ranges. CI checks the resulting dependencies, runs the source gate independently of test results, and uploads only an existing report using CodeQL Action v4.
+- Added the external `public-check` command and coverage for dashboard access denial and same-origin redirects. Added the public-launch evidence and remaining staging, delivery, recovery and monitoring gates to the production guide and repository review.
+- Verification passed for all 56 Python tests with the current directory excluded from Python's implicit import path. Both the fresh Linux install and the revised CI install with the server constraints passed all 56 tests and `pip check`. The source quality gate passed. Rebuilt isolated production containers passed PostgreSQL row isolation, role restrictions, egress denial, and backup restoration. Browser checks passed for sign-in, secure cookies, tenant boundaries, API key visibility and logout. The new gateway check passed against the isolated stack using its test CA with hostname verification enabled. Stopped the verification services after testing and retained their volumes. A hosted run of the updated workflow and verification on a live staging host remain pending.
+
 ### 2026-11-30 — Private local credentials and commented setup template
 
 - Converted `.env.example` to commented instructions for choosing a username and password and generating two distinct secrets. Manual setup now explains which settings to uncomment.

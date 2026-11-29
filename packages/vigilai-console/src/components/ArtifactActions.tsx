@@ -13,12 +13,14 @@ export function ArtifactActions({
   aibom,
   canPentest,
   latestRequest,
+  showAssessmentControls = true,
 }: {
   workloadId: string;
   workloadName: string;
   aibom: Record<string, unknown>;
   canPentest: boolean;
   latestRequest?: PentestRequestStatus | null;
+  showAssessmentControls?: boolean;
 }) {
   const router = useRouter();
   const [request, setRequest] = useState<PentestRequestStatus | null>(latestRequest ?? null);
@@ -27,7 +29,7 @@ export function ArtifactActions({
   const [pollError, setPollError] = useState(false);
 
   useEffect(() => {
-    if (!request || !["PENDING", "LEASED"].includes(request.status)) return;
+    if (!showAssessmentControls || !request || !["PENDING", "LEASED"].includes(request.status)) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
@@ -51,7 +53,7 @@ export function ArtifactActions({
     };
     void poll();
     return () => { controller.abort(); if (timer) clearTimeout(timer); };
-  }, [request?.request_id, request?.status, router]);
+  }, [request?.request_id, request?.status, router, showAssessmentControls]);
 
   function downloadAibom() {
     const blob = new Blob([`${JSON.stringify(aibom, null, 2)}\n`], { type: "application/vnd.cyclonedx+json" });
@@ -88,7 +90,7 @@ export function ArtifactActions({
       <button onClick={downloadAibom} className="inline-flex items-center gap-2 rounded-lg border border-white/[.08] bg-white/[.025] px-3 py-2.5 text-xs text-white/55 transition hover:bg-white/[.05] hover:text-white">
         <Download size={14} /> Export AIBOM
       </button>
-      <button
+      {showAssessmentControls && <><button
         onClick={triggerPentest}
         disabled={!canPentest || loading || pending}
         title={canPentest ? "Queue a dynamic assessment" : "Onboard this workload with --endpoint to enable dynamic testing"}
@@ -99,7 +101,7 @@ export function ArtifactActions({
       </button>
       <div role="status" aria-live="polite" className="basis-full text-xs leading-5 text-white/55">
         {error || (pollError ? "Could not check progress; retrying automatically." : request?.status === "PENDING" ? "Waiting for a red-team worker. If this takes a while, check that the worker is running." : request?.status === "LEASED" ? "Assessment in progress. Results will update automatically." : request?.status === "COMPLETED" ? "Assessment complete. Review the updated results below." : request?.status === "FAILED" ? `Assessment could not run: ${request.error || "Unknown error"}. Check the endpoint URL and try again.` : "")}
-      </div>
+      </div></>}
     </div>
   );
 }

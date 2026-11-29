@@ -1,6 +1,6 @@
 # VigilAI repository review
 
-Updated: 2026-11-11. This records implementation and verification, not security certification or a live production deployment.
+Updated: 2026-11-30. This records implementation, verification evidence and the remaining public-launch gates.
 
 ## Operating modes
 
@@ -22,7 +22,7 @@ Updated: 2026-11-11. This records implementation and verification, not security 
 | Data and operations | Explicit migration/revision check, distinct migration/runtime DB credentials, backup/restore commands, readiness, request IDs/timing, transactional mutation audits, bounded Docker logs and key rotation commands. |
 | Console | Production login, credential forwarding, bounded requests, access/key management and password change. Shared local evaluation remains available. |
 | Scanner | Consistent pruned traversal excludes environments, production secrets and verification artifacts. Pickle archive metadata has an aggregate inspection bound. |
-| Dependencies and CI | Committed Linux server/worker dependency constraints, npm ci, complete unit/contract suites and an isolated production container/browser CI job. Hosted workflow execution is still required on your repository. |
+| Dependencies and CI | Committed Linux server/worker dependency constraints, npm ci, unit and contract suites, and isolated production container and browser checks. Python CI now includes the checkout on the import path and only uploads SARIF when a report exists. |
 | Product explanation | Responsive landing page, features, use cases, guide and realistic coverage disclosures. Generated CI uses supported commands; webhook payloads are explicitly illustrative. |
 
 ## Verification and deployment acceptance
@@ -30,6 +30,18 @@ Updated: 2026-11-11. This records implementation and verification, not security 
 Application tests, production-mode API tests, isolated PostgreSQL row policies, direct/proxy egress denial, HTTPS browser accounts/roles, secure cookies and custom-format backup restoration have been exercised locally. See PROGRESS.md for final counts and retained verification state.
 
 The isolated test uses test-only credentials, its own Compose project and an internal test certificate authority. Public DNS/ACME issuance, a remote Linux host, off-host backup delivery, alert delivery, load targets and recovery/rollback on that actual host have **not** been verified here. The target-host smoke and release procedures in PRODUCTION.md remain required.
+
+### Public-launch gates
+
+| Gate | Evidence or remaining work |
+| --- | --- |
+| Hosted CI | [Run for `03eaa99`](https://github.com/subhakar1999/VigilAI/actions/runs/46296746525) passed the console, launcher, Terraform and isolated production jobs. Python test collection failed before the scan, and SARIF upload then failed because the report was absent. A new hosted run must pass on the release commit. |
+| Staging and TLS | Run `production.py public-check --origin https://staging.your-domain.com` from outside the host and run `smoke` on the host. Record real certificate validation, redirects, security headers and sign-in. |
+| Realistic access controls | Recheck two tenants and the least-privileged roles on staging using synthetic records. Verify session and key revocation, denied cross-tenant access and expected egress restrictions. |
+| Operational recovery | Demonstrate monitored HTTPS and queue health, working alert delivery, encrypted off-host backups, restore on a clean host and a rollback rehearsal. Record owners and results. |
+| Delivery | GitHub Actions validates the repository and an isolated stack. Staging and production promotion currently use the operator commands in `PRODUCTION.md`. Verify the chosen delivery process on staging before public release. |
+
+The initial release scope is an operator-provisioned workspace. Decide whether public signup, automated recovery, MFA/SSO or high availability are requirements for your audience before treating them as launch features. Supported product limits below should be reflected in the public documentation.
 
 ## Product limits and optional integrations
 

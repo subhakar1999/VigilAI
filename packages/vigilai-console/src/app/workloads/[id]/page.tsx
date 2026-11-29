@@ -9,9 +9,13 @@ import { StaticFindings } from "@/components/FindingRemediation";
 import { QualityGateBadge } from "@/components/QualityGateBadge";
 import { WorkloadDeleteButton } from "@/components/WorkloadDeleteButton";
 import { getWorkload } from "@/lib/api";
+import { isVercelWorkspace } from "@/lib/auth";
+import { requireWorkspaceSession } from "@/lib/workspace-session";
 
 export default async function WorkloadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await requireWorkspaceSession(`/workloads/${encodeURIComponent(id)}`);
+  const vercelWorkspace = isVercelWorkspace();
   let workload;
   try { workload = await getWorkload(id); } catch { notFound(); }
   const tainted = workload.graph.edges.filter((edge) => edge.is_tainted).length;
@@ -28,7 +32,7 @@ export default async function WorkloadPage({ params }: { params: Promise<{ id: s
             <div className="mt-3 flex max-w-3xl items-start gap-2 text-xs text-white/35"><Fingerprint className="mt-0.5 shrink-0" size={13}/><span className="mono break-all">{workload.id}</span></div>
             {workload.endpoint_url ? <a href={workload.endpoint_url} target="_blank" rel="noreferrer" className="mt-2 flex max-w-3xl items-start gap-2 text-xs text-white/35 transition hover:text-[#c7f36a]"><ExternalLink className="mt-0.5 shrink-0" size={13}/><span className="mono break-all">{workload.endpoint_url}</span></a> : null}
           </div>
-          <div className="flex flex-wrap items-center gap-2"><ArtifactActions workloadId={workload.id} workloadName={workload.name} aibom={workload.aibom} canPentest={Boolean(workload.endpoint_url)} latestRequest={workload.latest_pentest_request}/><WorkloadDeleteButton workloadId={workload.id} workloadName={workload.name} redirectAfterDelete/></div>
+          <div className="flex flex-wrap items-center gap-2"><ArtifactActions workloadId={workload.id} workloadName={workload.name} aibom={workload.aibom} canPentest={Boolean(workload.endpoint_url)} latestRequest={workload.latest_pentest_request} showAssessmentControls={!vercelWorkspace}/><WorkloadDeleteButton workloadId={workload.id} workloadName={workload.name} redirectAfterDelete/></div>
         </div>
       </section>
 

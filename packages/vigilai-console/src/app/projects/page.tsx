@@ -3,8 +3,10 @@ import { FolderKanban, GitBranch, Layers3, ShieldCheck, Users } from "lucide-rea
 import { ProjectCreateForm } from "@/components/ProjectCreateForm";
 import { QualityGateBadge } from "@/components/QualityGateBadge";
 import { getProjects, getTeams, getWorkloads } from "@/lib/api";
+import { requireWorkspaceSession } from "@/lib/workspace-session";
 
 export default async function ProjectsPage() {
+  await requireWorkspaceSession("/projects");
   const [projects, teams, workloads] = await Promise.all([
     getProjects().catch(() => []), getTeams().catch(() => []), getWorkloads().catch(() => []),
   ]);

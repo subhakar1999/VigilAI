@@ -14,10 +14,67 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".production"
 COMPOSE = ROOT / "deploy/production/compose.yml"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def public_check(origin: str, *, check_http_redirect: bool = True) -> None:
+    """Check the public gateway with system TLS trust and no credentials."""
+    parts = urlsplit(origin)
+    if (parts.scheme != "https" or not parts.hostname or parts.username is not None
+            or parts.path not in {"", "/"} or parts.query or parts.fragment
+            or not re.fullmatch(r"[a-zA-Z0-9.-]+(?::[0-9]+)?", parts.netloc)):
+        raise ValueError("Provide an HTTPS origin such as https://app.example.com")
+    origin = f"https://{parts.netloc.lower()}"
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+
+    def request(url: str):
+        try:
+            with client.open(url, timeout=10) as response:
+                return response.status, response.headers
+        except urllib.error.HTTPError as response:
+            with response:
+                return response.code, response.headers
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            raise ValueError(f"Could not reach {url}: {error}") from error
+
+    status, headers = request(origin + "/")
+    if status != 200 or "text/html" not in headers.get("Content-Type", "").lower():
+        raise ValueError(f"Expected an HTTPS landing page at {origin} (received HTTP {status})")
+    hsts = headers.get("Strict-Transport-Security", "")
+    csp = {directive.strip().lower() for directive in headers.get("Content-Security-Policy", "").split(";")}
+    if not re.search(r"(?i)(?:^|;)\s*max-age\s*=\s*[1-9][0-9]*\s*(?:;|$)", hsts):
+        raise ValueError("Expected an enabled Strict-Transport-Security policy")
+    if "frame-ancestors 'none'" not in csp or headers.get("X-Frame-Options", "").upper() != "DENY":
+        raise ValueError("Expected gateway headers that deny framing")
+    if headers.get("X-Content-Type-Options", "").lower() != "nosniff":
+        raise ValueError("Expected the gateway to disable content-type sniffing")
+
+    status, _ = request(origin + "/login")
+    if status != 200:
+        raise ValueError(f"Expected the public sign-in page (received HTTP {status})")
+    for protected in ("/console", "/api/control/workloads"):
+        status, headers = request(origin + protected)
+        target = urlsplit(urljoin(origin + protected, headers.get("Location", "")))
+        login_redirect = (
+            status in {302, 303, 307, 308} and f"{target.scheme}://{target.netloc}" == origin
+            and target.path == "/login" and parse_qs(target.query).get("from") == [protected]
+        )
+        if not login_redirect and not (protected.startswith("/api/") and status in {401, 403}):
+            raise ValueError(f"Unexpected anonymous response from {protected} (HTTP {status})")
+    if check_http_redirect:
+        status, headers = request(f"http://{parts.hostname}/")
+        if status not in {301, 308} or headers.get("Location") != origin + "/":
+            raise ValueError("The HTTP listener did not permanently redirect to the configured HTTPS origin")
+    print(f"Public gateway checks passed for {origin}: TLS, security headers, and anonymous access boundaries.")
 
 
 def run(*arguments: str, **kwargs):
@@ -74,10 +131,15 @@ def main():
     restore.add_argument("--confirm-restore", action="store_true")
     smoke = commands.add_parser("smoke")
     smoke.add_argument("--username")
+    public = commands.add_parser("public-check", help="Verify a deployed gateway from an external workstation")
+    public.add_argument("--origin", required=True)
     worker = commands.add_parser("start-worker")
     worker.add_argument("--tenant", required=True)
     worker.add_argument("--token-file", required=True, help="Name of the token file inside .production")
     args = parser.parse_args()
+    if args.command == "public-check":
+        public_check(args.origin)
+        return
     if os.name != "posix":
         parser.error("Production operations run on the target Linux server. Use Start-Local.cmd for Windows evaluation.")
     if args.command == "init":

@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   azure-infrastructure:
@@ -37,6 +36,9 @@ jobs:
 
   test-and-scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,18 +46,23 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install Python packages
+        id: install
         run: |
-          pip install -e "packages/vigilai-scanner"
-          pip install -e "packages/vigilai-server[test]"
-          pip install -e "packages/vigilai-redteam[test]"
-          pip install -e "packages/vigilai-test-agents[test]"
-          pip install -r examples/real_ai/requirements.txt
+          python -m pip install \
+            -c packages/vigilai-server/requirements.lock \
+            -e "packages/vigilai-scanner" \
+            -e "packages/vigilai-server[test]" \
+            -e "packages/vigilai-redteam[test]" \
+            -e "packages/vigilai-test-agents[test]" \
+            -r examples/real_ai/requirements.txt
+          python -m pip check
       - name: Run Python tests
-        run: pytest
+        run: python -m pytest
       - name: Scan repository
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: vigilai scan . --output results.sarif --fail-on-gate
-      - uses: github/codeql-action/upload-sarif@v3
-        if: always()
+      - uses: github/codeql-action/upload-sarif@v4
+        if: ${{ !cancelled() && hashFiles('results.sarif') != '' }}
         with:
           sarif_file: results.sarif
 

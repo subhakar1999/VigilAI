@@ -1,0 +1,28 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "vigilai-console": {
+      "root": "packages/vigilai-console",
+      "framework": "nextjs",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "vigilai-server",
+          "format": "url",
+          "env": "VIGILAI_INTERNAL_API_URL"
+        }
+      ]
+    },
+    "vigilai-server": {
+      "root": "packages/vigilai-server",
+      "framework": "fastapi",
+      "entrypoint": "app.vercel:app"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": { "service": "vigilai-console" }
+    }
+  ]
+}

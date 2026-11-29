@@ -8,6 +8,7 @@ import json
 import os
 import secrets
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".verification-production-containers"
@@ -59,6 +60,13 @@ print(json.dumps(result))
     (STATE / "worker-token").write_text(tokens["worker"])
     run("up", "-d", "--wait", "server", "console", "worker", "gateway")
     run("exec", "-T", "gateway", "caddy", "reload", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile")
+    ca = STATE / "test-ca.pem"
+    ca.write_text(run("exec", "-T", "gateway", "cat", "/data/caddy/pki/authorities/local/root.crt", capture=True).stdout)
+    # Trust the isolated stack's own CA in this process and keep hostname validation enabled.
+    subprocess.run([
+        sys.executable, "-c",
+        "from production import public_check; public_check('https://localhost:3443', check_http_redirect=False)",
+    ], cwd=ROOT / "scripts", env={**os.environ, "SSL_CERT_FILE": str(ca)}, check=True)
     # Test inside the running production server using its restricted DB role.
     check = '''
 import asyncio, json, os, socket

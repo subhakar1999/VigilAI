@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { AUTH_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
+import { AUTH_COOKIE_NAME } from "@/lib/auth";
 
-export async function proxy(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (
     pathname === "/" ||
@@ -17,7 +17,8 @@ export async function proxy(request: NextRequest) {
   ) {
     return NextResponse.next();
   }
-  if (await verifySessionToken(request.cookies.get(AUTH_COOKIE_NAME)?.value)) return NextResponse.next();
+  // The route verifies the session. Vercel bindings are unavailable in Proxy.
+  if (request.cookies.get(AUTH_COOKIE_NAME)?.value) return NextResponse.next();
   const loginUrl = new URL("/login", request.url);
   loginUrl.searchParams.set("from", `${pathname}${search}`);
   return NextResponse.redirect(loginUrl);

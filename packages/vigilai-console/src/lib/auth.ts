@@ -5,12 +5,20 @@ export const AUTH_COOKIE_NAME = "vigilai_session";
 export function isProductionMode(): boolean {
   const mode = process.env.VIGILAI_MODE ?? "local";
   if (mode !== "local" && mode !== "production") throw new Error("Invalid VIGILAI_MODE");
+  if (isVercelWorkspace() && mode !== "production") throw new Error("Vercel requires production authentication");
   if (mode === "production" && (process.env.VIGILAI_COOKIE_SECURE !== "true" || !process.env.VIGILAI_PUBLIC_ORIGIN?.startsWith("https://"))) throw new Error("Production requires HTTPS origin and secure cookies");
   return mode === "production";
 }
 
+export function isVercelWorkspace(): boolean {
+  return process.env.VERCEL === "1" || Boolean(process.env.VIGILAI_INTERNAL_API_URL);
+}
+
 export function controlPlaneUrl(): string {
-  return process.env.VIGILAI_API_URL ?? "http://localhost:8000";
+  const boundUrl = process.env.VIGILAI_INTERNAL_API_URL;
+  if (boundUrl) return boundUrl.replace(/\/+$/, "");
+  if (isVercelWorkspace()) throw new Error("Vercel internal API binding is missing");
+  return (process.env.VIGILAI_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 }
 
 function getAuthConfig() {

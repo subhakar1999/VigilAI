@@ -3,7 +3,9 @@ import { Activity, Boxes, CircleAlert, Network, ShieldCheck, Sparkles } from "lu
 import { EndpointOnboardForm } from "@/components/EndpointOnboardForm";
 import { WorkloadInventory } from "@/components/WorkloadInventory";
 import { getWorkloads } from "@/lib/api";
+import { isVercelWorkspace } from "@/lib/auth";
 import { WorkloadSummary } from "@/lib/types";
+import { requireWorkspaceSession } from "@/lib/workspace-session";
 
 async function loadWorkloads(): Promise<{ items: WorkloadSummary[]; unavailable: boolean }> {
   try { return { items: await getWorkloads(), unavailable: false }; }
@@ -11,6 +13,7 @@ async function loadWorkloads(): Promise<{ items: WorkloadSummary[]; unavailable:
 }
 
 export default async function OverviewPage() {
+  await requireWorkspaceSession("/console");
   const { items, unavailable } = await loadWorkloads();
   const passed = items.filter((item) => item.quality_gate_status === "PASSED").length;
   const failed = items.filter((item) => item.quality_gate_status === "FAILED").length;
@@ -34,7 +37,7 @@ export default async function OverviewPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a href="#workloads" className="inline-flex items-center gap-2 rounded-lg border border-white/[.08] bg-white/[.025] px-4 py-2.5 text-xs font-medium text-white/55 transition hover:bg-white/[.05] hover:text-white"><Network size={15}/> Browse inventory</a>
-          <EndpointOnboardForm />
+          {!isVercelWorkspace() && <EndpointOnboardForm />}
         </div>
       </section>
 

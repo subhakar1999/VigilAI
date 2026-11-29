@@ -230,7 +230,15 @@ This removes old records across tenants; review retention obligations before sch
 
 ## Release verification
 
-The latest local run passed 51 Python tests and 10 console tests, build/type checks, production HTTPS browser boundaries, local end-to-end polling, PostgreSQL isolation, egress denial and isolated backup restoration. This does not replace the target-host checks below.
+From a workstation outside the production network, run the public gateway check against your staging domain. It verifies normal TLS trust, the HTTP-to-HTTPS redirect, security headers, and anonymous access to the console and its API. It runs on Windows or Linux and needs only Python.
+
+```bash
+python scripts/production.py public-check --origin https://staging.your-domain.com
+```
+
+Run `python3 scripts/production.py smoke --username YOUR_STAGING_OWNER` on the staging host to check database readiness, egress restrictions, authenticated access, secure session cookies and logout. Capture the date, deployed commit and check outcomes in your release notes. Keep the test password private.
+
+The November 30 verification passed 56 Python tests, the source scan, PostgreSQL isolation, egress denial, backup restoration, HTTPS gateway checks with the test CA, and browser checks for sign-in and access controls. The last hosted run also passed the console build and type checks. Repeat the target-host checks before launch.
 
 ```bash
 # Python/application/production command tests (install test dependencies per README first):

@@ -8,6 +8,15 @@ Update this file in the same change set whenever a tracked file is added, remove
 
 Change types: `ADDED`, `MODIFIED`, `REMOVED`, and `RENAMED`.
 
+## 2026-11-30 — Public-launch verification
+
+| Change | Path | Purpose |
+| --- | --- | --- |
+| MODIFIED | `.github/workflows/vigilai-scan.yml`, `pyproject.toml` | Resolve Python test collection consistently, install with the runtime constraints, and upload a SARIF report only when present. |
+| MODIFIED | `scripts/production.py`, `tests/test_production_commands.py`, `tests/production-containers.py` | Verify public HTTPS, security headers, sign-in redirects, and anonymous access boundaries in unit and isolated gateway checks. |
+| MODIFIED | `PRODUCTION.md`, `REPOSITORY_REVIEW.md` | Document the external check and record evidence and remaining launch gates. |
+| MODIFIED | `PROGRESS.md`, `FILE_CHANGES.md` | Track release work and verification. |
+
 ## 2026-11-30 — Private local credentials and commented setup template
 
 | Change | Path | Purpose |

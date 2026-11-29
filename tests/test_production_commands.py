@@ -1,12 +1,48 @@
 """Operator commands must isolate secrets and never silently overwrite state."""
 import importlib.util
+from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 spec = importlib.util.spec_from_file_location("production_ops", Path(__file__).parents[1] / "scripts/production.py")
 ops = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ops)
+
+
+@pytest.mark.parametrize("dashboard_status, dashboard_target, passes", [
+    (307, "/login?from=%2Fconsole", True),
+    (200, "", False),
+    (307, "https://other.example/login?from=%2Fconsole", False),
+])
+def test_public_check_requires_protected_dashboard(monkeypatch, dashboard_status, dashboard_target, passes):
+    origin = "https://app.example.com"
+    routes = {
+        origin + "/": (200, {
+            "Content-Type": "text/html",
+            "Strict-Transport-Security": "max-age=31536000",
+            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'",
+            "X-Frame-Options": "DENY",
+            "X-Content-Type-Options": "nosniff",
+        }),
+        origin + "/login": (200, {}),
+        origin + "/console": (dashboard_status, {"Location": dashboard_target}),
+        origin + "/api/control/workloads": (401, {}),
+        "http://app.example.com/": (308, {"Location": origin + "/"}),
+    }
+    def open_route(url, *, timeout):
+        status, headers = routes[url]
+        if status >= 300:
+            raise ops.urllib.error.HTTPError(url, status, "test response", headers, None)
+        return nullcontext(SimpleNamespace(status=status, headers=headers))
+
+    monkeypatch.setattr(ops.urllib.request, "build_opener", lambda *handlers: SimpleNamespace(open=open_route))
+    if passes:
+        ops.public_check(origin)
+    else:
+        with pytest.raises(ValueError, match="Unexpected anonymous response from /console"):
+            ops.public_check(origin)
 
 
 def test_init_keeps_local_settings_and_refuses_secret_overwrite(tmp_path, monkeypatch):
@@ -40,7 +76,6 @@ def test_compose_commands_always_select_the_production_project(monkeypatch):
 
 
 def test_start_checks_dependencies_and_does_not_build_or_migrate(tmp_path, monkeypatch):
-    from types import SimpleNamespace
     state = tmp_path / ".production"
     state.mkdir()
     (state / ".env").write_text("VIGILAI_DOMAIN=app.example.com\n")
@@ -62,7 +97,6 @@ def test_start_checks_dependencies_and_does_not_build_or_migrate(tmp_path, monke
 
 
 def test_start_refuses_missing_worker_credentials(tmp_path, monkeypatch):
-    from types import SimpleNamespace
     state = tmp_path / ".production"
     state.mkdir()
     (state / ".env").write_text("VIGILAI_DOMAIN=app.example.com\n")
